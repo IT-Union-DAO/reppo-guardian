@@ -1,42 +1,268 @@
-# reppo-guardian
+# Discord Anti-Scam LLM Agent
+## Technical Specification
+---
 
-This project was created using the [Ktor Project Generator](https://start.ktor.io).
+# 1. Purpose
 
-Here are some useful links to get you started:
+The system is a Discord bot built with **Kotlin + Kord + Ktor**.  
+Its goals are:
 
-- [Ktor Documentation](https://ktor.io/docs/home.html)
-- [Ktor GitHub page](https://github.com/ktorio/ktor)
-- The [Ktor Slack chat](https://app.slack.com/client/T09229ZC6/C0A974TJ9). You'll need to [request an invite](https://surveys.jetbrains.com/s3/kotlin-slack-sign-up) to join.
+1. Intercept messages in Discord servers.
+2. Classify each message using an LLM (SCAM / SAFE / UNSURE).
+3. Remove dangerous messages from public view.
+4. Post Shadow Copies for human moderators.
+5. Allow moderators to verify messages and attach cryptographic identities.
+6. Generate a high-quality JSONL RLHF dataset for future model training.
+7. Allow dataset publishing to Reppo Network.
 
-## Features
+This document defines all mandatory behavior, data structures, workflows, and architectural rules.
 
-Here's a list of features included in this project:
+This is the single source of truth for all agents.
 
-| Name                                                               | Description                                                                        |
-| --------------------------------------------------------------------|------------------------------------------------------------------------------------ |
-| [Content Negotiation](https://start.ktor.io/p/content-negotiation) | Provides automatic content conversion according to Content-Type and Accept headers |
-| [Routing](https://start.ktor.io/p/routing)                         | Provides a structured routing DSL                                                  |
-| [Jackson](https://start.ktor.io/p/ktor-jackson)                    | Handles JSON serialization using Jackson library                                   |
 
-## Building & Running
+# 2. High-Level Architecture
 
-To build or run the project, use one of the following tasks:
+Discord Gateway (Kord)
+│
+MessageCreateEvent
+▼
+LLM Classifier (Ktor)
+│ verdict
+▼
+Decision Layer
+DELETE / IGNORE / SHADOW_DELETE
+│
+▼
+Shadow Copy Channel & Logs
+│
+Moderator Verification (/verify)
+│
+Updated Dataset (RLHF)
 
-| Task                                    | Description                                                          |
-| -----------------------------------------|---------------------------------------------------------------------- |
-| `./gradlew test`                        | Run the tests                                                        |
-| `./gradlew build`                       | Build everything                                                     |
-| `./gradlew buildFatJar`                 | Build an executable JAR of the server with all dependencies included |
-| `./gradlew buildImage`                  | Build the docker image to use with the fat JAR                       |
-| `./gradlew publishImageToLocalRegistry` | Publish the docker image locally                                     |
-| `./gradlew run`                         | Run the server                                                       |
-| `./gradlew runDocker`                   | Run using the local docker image                                     |
 
-If the server starts successfully, you'll see the following output:
+# 3. Functional Requirements
+
+## 3.1 Event Handling
+
+The bot MUST handle:
+- `MessageCreateEvent`
+
+Future extensions allowed:
+- `MessageUpdateEvent`
+- Slash-command interactions
+
+# 4. Message Classification
+
+## 4.1 Classification Function
+
+```kotlin
+fun classify(message: String): ScamVerdict
+```
+Where:
+
+```kotlin
+enum class ScamVerdict {
+SCAM, SAFE, UNSURE
+}
+```
+
+## 4.2 Required LLM Prompt
+
+```txt
+You are a classifier of Discord spam and scam messages.
+Classify the following message as SCAM, SAFE, or UNSURE.
+
+A SCAM message includes:
+- DM spam
+- suspicious or shady links
+- "message me", "DM me"
+- giveaway announcements
+- impersonation attempts
+- voucher or airdrop spam
+- wallet-draining bait
+- social engineering attempts
+
+Return ONLY one word: SCAM, SAFE, or UNSURE.
+
+Message: <MESSAGE>
+```
+Model MUST return one of as a STRUCTURED OUTPUT:
+```txt
+SCAM
+SAFE
+UNSURE
+```
+
+
+# 5. Decision Layer
+LLM Verdict	Required Action
+SAFE	Do nothing + log
+SCAM	SHADOW DELETE + log
+UNSURE	SHADOW DELETE + log
+Where SHADOW DELETE = delete from public view and create a Shadow Copy.
+
+# 6. Shadow Copy System
+
+## 6.1 When to create Shadow Copy
+
+Shadow Copy MUST be created for:
+
+* SCAM
+
+* UNSURE
+
+SAFE does not generate shadow copy.
+
+## 6.2 Shadow Delete (Public Removal)
+
+The bot MUST:
+
+1. Immediately delete the message in the public channel.
+
+2. Log the action as:
 
 ```
-2024-12-04 14:32:45.584 [main] INFO  Application - Application started in 0.303 seconds.
-2024-12-04 14:32:45.682 [main] INFO  Application - Responding at http://0.0.0.0:8080
+actionTaken = "SHADOW_DELETE"
 ```
 
-# reppo-guardian
+## 6.3 Shadow Copy Creation
+
+```yaml
+# [SHADOW COPY]
+OriginalUser: @username
+OriginalMessageId: <ID>
+OriginalChannel: #channel
+Text: "<message>"
+Attachments: [...]
+LLM Verdict: SCAM | UNSURE
+Timestamp: <ISO8601>
+```
+
+# 8. Human Verification Workflow
+
+Moderators annotate Shadow Copies via:
+
+```cmd
+/verify publicKey:<0x...> messageId:<ID> verdict:<SCAM|OK>
+```
+
+Where:
+
+SCAM → human agrees message is harmful
+
+OK → human confirms message was safe
+
+# 9. Data Logging
+
+# 9.1 Format
+
+Logs MUST use JSON Lines (.jsonl).
+
+File naming:
+
+dataset/logs-YYYY-MM-DD.jsonl
+
+Each line is a complete JSON object.
+
+## 9.2 Required Schema
+
+```kotlin
+@Serializable
+data class SpamLogEntry(
+    val messageId: String,
+    val channelId: String,
+    val userHash: String,
+    val timestamp: String,
+    val text: String,
+    val attachments: List<String>,
+
+    val llmPrompt: String,
+    val llmRawResponse: String,
+    val llmVerdict: String,
+    val actionTaken: String,         // DELETE / IGNORE / SHADOW_DELETE
+    val actionTimestamp: String,
+    val modelName: String,
+    val latencyMs: Long,
+
+    // human annotation
+    val humanVerdict: String? = null,
+    val humanComment: String? = null,
+
+    // cryptographic identity
+    val moderatorPublicKey: String? = null,
+    val moderatorDiscordId: String? = null,
+    val moderationTimestamp: String? = null
+)
+```
+
+## 9.3 Logging Rules
+
+Logging MUST NOT block message handling.
+
+Logging failure MUST NOT crash the bot.
+
+All timestamps MUST be ISO8601.
+
+userHash MUST be SHA256(discord_user_id)
+
+# 10. Non-Functional Requirements
+
+## 10.1 Stack
+
+Kotlin 2+
+
+Kord for Discord API https://github.com/kordlib/kord/wiki
+
+Koog library for interaction with AI https://github.com/JetBrains/koog
+
+Ktor for HTTP to LLM provider
+
+jackson.serialization for JSON
+
+Coroutines for concurrency
+
+
+## 10.2 Privacy
+
+NEVER store raw Discord user IDs.
+
+ONLY store SHA256 hashes.
+
+Shadow messages must remain private for users in main channels, they should be available only for moderators.
+
+## 10.3 References
+
+* Tg-admin bot as a reference for full end-to-end deployed bot infrastructure https://github.com/IT-Union-DAO/tg-admin
+
+* use `docs-mcp-server` for acessing `koog` (AI agent library), `kord-wiki`(Discord API wrapper for Kotlin) docs
+
+# 12. Acceptance Criteria
+
+The system is complete when:
+
+Bot connects and processes messages.
+
+LLM classification works.
+
+SCAM/UNSURE → removed + shadow copy created.
+
+Moderators verify messages and result of this processing is written to .jsonl.
+
+Logs contain with human and crypto identity.
+
+
+# 13. Multi-Agent Constraints (for agent.amd)
+
+This specification is the single source of truth.
+
+All code MUST follow this architecture.
+
+Agents MUST NOT modify field names or formats.
+
+Kotlin + Kord + + koog + Ktor MUST be used.
+
+`docs-mcp-server` MUST be used to create implementation plans.
+
+Logs MUST preserve schema exactly.
+
+Shadow Delete is mandatory.
