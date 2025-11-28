@@ -4,3 +4,20 @@ ktor:
             - su.dunkan.ApplicationKt.module
     deployment:
         port: 8080
+
+# Discord Bot Configuration
+discord:
+    token: "${DISCORD_BOT_TOKEN}"
+    shadow_copy_channel_id: "${SHADOW_COPY_CHANNEL_ID}"
+
+# LLM Configuration
+llm:
+    provider: "openrouter"
+    model: "mistralai/mistral-nemo"
+    api_key: "${OPENROUTER_API_KEY}"
+    base_url: "https://openrouter.ai/api/v1"
+
+# Logging Configuration
+logging:
+    dataset_path: "dataset"
+    log_level: "INFO"

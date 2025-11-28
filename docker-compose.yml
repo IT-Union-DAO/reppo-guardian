@@ -1,0 +1,21 @@
+version: '3.8'
+
+services:
+  discord-bot:
+    build: .
+    container_name: reppo-guardian-bot
+    restart: unless-stopped
+    environment:
+      - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN}
+      - SHADOW_COPY_CHANNEL_ID=${SHADOW_COPY_CHANNEL_ID}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - OPENROUTER_BASE_URL=${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      - DATASET_PATH=${DATASET_PATH:-/app/dataset}
+    volumes:
+      - ./dataset:/app/dataset
+    networks:
+      - bot-network
+
+networks:
+  bot-network:
+    driver: bridge
