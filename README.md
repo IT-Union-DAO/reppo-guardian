@@ -232,9 +232,11 @@ Shadow messages must remain private for users in main channels, they should be a
 
 ## 10.3 References
 
-* Tg-admin bot as a reference for full end-to-end deployed bot infrastructure https://github.com/IT-Union-DAO/tg-admin
+* Tg-admin bot as a reference for full end-to-end deployed bot infrastructure https://github.com/IT-Union-DAO/tg-admin (Use this to build CI CD)
 
 * use `docs-mcp-server` for acessing `koog` (AI agent library), `kord-wiki`(Discord API wrapper for Kotlin) docs
+
+* use `web-search` mcp for web navigation
 
 # 12. Acceptance Criteria
 
@@ -251,7 +253,70 @@ Moderators verify messages and result of this processing is written to .jsonl.
 Logs contain with human and crypto identity.
 
 
-# 13. Multi-Agent Constraints (for agent.amd)
+# 13. AI Agent References and Workflow Guidance
+
+## 13.1 MCP Server Mappings
+
+### Documentation Research
+- **docs-mcp-server**: Access Koog, Kord-wiki, and technical documentation
+  - Use in implementation plans for technical reference
+  - Primary source for AI agent library documentation
+- **web-search**: Web navigation and research tasks
+  - Additional research beyond documentation
+  - Finding examples and best practices
+
+### Infrastructure Reference
+- **tg-admin bot**: Reference for deployed bot infrastructure
+  - Repository: https://github.com/IT-Union-DAO/tg-admin
+  - CI/CD patterns and deployment best practices
+  - End-to-end bot infrastructure reference
+
+## 13.2 Workflow Patterns
+
+### Feature Development Workflow
+1. **Code Creation**: Implement new functionality
+2. **Testing**: Unit tests, integration tests
+3. **Documentation**: Update README, specs, API docs
+4. **Review**: Code review and validation
+
+### Bug Fixing Workflow
+1. **Investigation**: Research issue and root cause
+2. **Fix**: Implement solution
+3. **Validation**: Test fix and regression testing
+4. **Documentation**: Update affected documentation
+
+### Documentation Updates Workflow
+1. **Research**: Use docs-mcp-server and web-search
+2. **Writing**: Create or update documentation
+3. **Review**: Validate accuracy and completeness
+4. **Publication**: Commit and share updates
+
+### Infrastructure Changes Workflow
+1. **Planning**: Design infrastructure changes
+2. **Implementation**: Apply changes using tg-admin patterns
+3. **Testing**: Validate infrastructure changes
+4. **Deployment**: Deploy with proper CI/CD
+
+## 13.3 Tool Selection Matrix
+
+| Development Task | Recommended Tools | MCP Servers | Use Cases |
+|------------------|-------------------|-------------|-----------|
+| Code Creation | Kotlin IDE, Ktor, Kord | docs-mcp-server (for API docs) | Feature implementation, bug fixes |
+| Documentation | Markdown editors, docs-mcp-server | docs-mcp-server, web-search | README updates, spec creation |
+| Testing | Kotlin Test, JUnit, Ktor Test Host | None | Unit tests, integration tests |
+| Infrastructure | Docker, CI/CD tools | tg-admin reference | Deployment, CI/CD setup |
+| Research | docs-mcp-server, web-search | docs-mcp-server, web-search | Technical research, best practices |
+
+## 13.4 Implementation Plan Requirements
+
+Each implementation plan MUST:
+- Reference docs-mcp-server for technical documentation
+- Specify which documentation sources will be consulted
+- Include web-search MCP for additional research requirements
+- Follow established workflow patterns
+- Use tg-admin bot as reference for infrastructure changes
+
+# 14. Multi-Agent Constraints (for agent.amd)
 
 This specification is the single source of truth.
 
@@ -259,7 +324,7 @@ All code MUST follow this architecture.
 
 Agents MUST NOT modify field names or formats.
 
-Kotlin + Kord + + koog + Ktor MUST be used.
+Kotlin + Kord + koog + Ktor MUST be used.
 
 `docs-mcp-server` MUST be used to create implementation plans.
 

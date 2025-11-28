@@ -410,6 +410,50 @@ Only add complexity with:
 | Read specific files | Read | Direct file access |
 | Explore unknown scope | Task | Multi-step investigation |
 
+## MCP Server Usage Guidelines
+
+### Documentation Research
+- **docs-mcp-server**: Primary tool for technical documentation
+  - Access Koog library documentation
+  - Kord-wiki for Discord API reference
+  - Other technical documentation sources
+  - MUST be referenced in implementation plans
+
+- **web-search**: Supplementary research tool
+  - Web navigation for additional examples
+  - Finding best practices and tutorials
+  - Research beyond available documentation
+
+### Infrastructure Reference
+- **tg-admin bot**: Reference implementation
+  - Repository: https://github.com/IT-Union-DAO/tg-admin
+  - CI/CD patterns and deployment strategies
+  - End-to-end bot infrastructure guidance
+  - Use for infrastructure and deployment planning
+
+## Workflow-Specific Tool Guidance
+
+### Feature Development
+- Use docs-mcp-server for API documentation
+- Follow established code patterns
+- Reference tg-admin for deployment considerations
+
+### Bug Fixing
+- Use docs-mcp-server for debugging reference
+- Use web-search for error research
+- Follow testing patterns from existing code
+
+### Documentation Updates
+- Primary: docs-mcp-server for technical accuracy
+- Secondary: web-search for examples and best practices
+- Follow project documentation standards
+
+### Implementation Planning
+- MUST reference docs-mcp-server in every plan
+- Specify documentation sources to be consulted
+- Include web-search for additional research needs
+- Reference tg-admin for infrastructure components
+
 ## Error Recovery
 
 ### Change Conflicts
