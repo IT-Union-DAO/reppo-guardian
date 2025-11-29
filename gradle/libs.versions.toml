@@ -5,6 +5,7 @@ logback = "1.4.14"
 kord = "0.13.1"
 jackson = "2.17.0"
 ktor-client = "3.3.2"
+koog = "0.5.3"
 
 [libraries]
 ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation", version.ref = "ktor" }
@@ -22,6 +23,7 @@ ktor-client-logging = { module = "io.ktor:ktor-client-logging", version.ref = "k
 jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
 jackson-datatype-jsr310 = { module = "com.fasterxml.jackson.datatype:jackson-datatype-jsr310", version.ref = "jackson" }
 kotlin-logging = { module = "io.github.oshai:kotlin-logging-jvm", version = "6.0.3" }
+koog-agents = { module = "ai.koog:koog-agents", version.ref = "koog" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

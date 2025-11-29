@@ -2,6 +2,7 @@ package su.dunkan
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.application.*
+import su.dunkan.config.SettingsManager
 import su.dunkan.discord.DiscordBot
 import su.dunkan.discord.DiscordBotManager
 import su.dunkan.llm.LLMClassifier
@@ -14,30 +15,42 @@ private val logger = KotlinLogging.logger {}
 
 fun main(args: Array<String>) = runBlocking {
     try {
-        // Initialize components
+        // Initialize settings manager first
+        val settingsManager = SettingsManager()
+        
+        // Validate configuration
+        if (!settingsManager.validateConfiguration()) {
+            logger.error { "Settings validation failed. Please check configuration." }
+            return@runBlocking
+        }
+        
+        logger.info { "Settings loaded and validated successfully" }
+        
+        // Initialize components with settings manager
         val llmClassifier = LLMClassifier()
-        val shadowCopyManager = ShadowCopyManager()
+        val shadowCopyManager = ShadowCopyManager(settingsManager)
         val jsonlLogger = JsonlLogger()
-        val verificationManager = VerificationManager(jsonlLogger)
+        val verificationManager = VerificationManager(jsonlLogger, settingsManager)
         
         // Create Discord bot
         val discordBot = DiscordBot(
             token = System.getenv("DISCORD_BOT_TOKEN") ?: error("DISCORD_BOT_TOKEN not set"),
-            shadowCopyChannelId = System.getenv("SHADOW_COPY_CHANNEL_ID") ?: error("SHADOW_COPY_CHANNEL_ID not set"),
+            shadowCopyChannelId = settingsManager.getShadowCopyChannelId() 
+                ?: error("Shadow copy channel ID not configured"),
             llmClassifier = llmClassifier,
             shadowCopyManager = shadowCopyManager,
             jsonlLogger = jsonlLogger,
-            verificationManager = verificationManager
+            verificationManager = verificationManager,
+            settingsManager = settingsManager
         )
         
-        val botManager = DiscordBotManager(discordBot)
+        val botManager = DiscordBotManager(discordBot, settingsManager)
         
         // Start bot (this will block)
         botManager.start()
         
     } catch (e: Exception) {
         logger.error(e) { "Application failed to start: ${e.message}" }
-        System.exit(1)
     }
 }
 

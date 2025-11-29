@@ -5,6 +5,7 @@ import dev.kord.core.entity.Message
 import dev.kord.core.entity.channel.TextChannel
 import dev.kord.common.entity.Snowflake
 import io.github.oshai.kotlinlogging.KotlinLogging
+import su.dunkan.config.SettingsManager
 import su.dunkan.llm.MessageClassification
 import su.dunkan.model.ScamVerdict
 import su.dunkan.model.ShadowCopy
@@ -15,9 +16,11 @@ private val logger = KotlinLogging.logger {}
 
 /**
  * Manages shadow copy creation and posting to moderator channels.
- * Ensures privacy and proper formatting.
+ * Uses persistent settings for channel configuration.
  */
-class ShadowCopyManager {
+class ShadowCopyManager(
+    private val settingsManager: SettingsManager
+) {
     private lateinit var kord: Kord
     private val timestampFormatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
 
@@ -26,7 +29,7 @@ class ShadowCopyManager {
      */
     suspend fun initialize(kord: Kord) {
         this.kord = kord
-        logger.info { "Shadow copy manager initialized" }
+        logger.info { "Shadow copy manager initialized with persistent settings" }
     }
 
     /**
@@ -63,11 +66,14 @@ class ShadowCopyManager {
     }
 
     /**
-     * Posts shadow copy content to the designated moderator channel.
+     * Posts shadow copy content to designated moderator channel.
      */
     private suspend fun postShadowCopyToChannel(yamlContent: String) {
-        val channelId = System.getenv("SHADOW_COPY_CHANNEL_ID") 
-            ?: error("SHADOW_COPY_CHANNEL_ID not configured")
+        val channelId = settingsManager.getShadowCopyChannelId()
+        if (channelId == null) {
+            logger.error { "Shadow copy channel ID not configured in settings" }
+            return
+        }
             
         val channel = kord.getChannel(Snowflake(channelId)) as? TextChannel
         if (channel == null) {
@@ -84,12 +90,33 @@ class ShadowCopyManager {
      */
     suspend fun validateShadowCopyChannel(): Boolean {
         return try {
-            val channelId = System.getenv("SHADOW_COPY_CHANNEL_ID") ?: return false
-val channel = kord.getChannel(Snowflake(channelId)) as? TextChannel
+            val channelId = settingsManager.getShadowCopyChannelId() ?: return false
+            val channel = kord.getChannel(Snowflake(channelId)) as? TextChannel
             channel != null
         } catch (e: Exception) {
             logger.error(e) { "Shadow copy channel validation failed: ${e.message}" }
             false
         }
     }
+
+    /**
+     * Gets current shadow copy channel ID from settings.
+     */
+    fun getShadowCopyChannelId(): String? {
+        return settingsManager.getShadowCopyChannelId()
+    }
+
+    /**
+     * Updates shadow copy channel ID in settings.
+     */
+    suspend fun updateShadowCopyChannelId(channelId: String): Boolean {
+        val success = settingsManager.updateShadowCopyChannelId(channelId)
+        if (success) {
+            logger.info { "Shadow copy channel ID updated to: $channelId" }
+        } else {
+            logger.error { "Failed to update shadow copy channel ID" }
+        }
+        return success
+    }
+
 }

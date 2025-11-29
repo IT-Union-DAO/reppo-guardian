@@ -22,7 +22,7 @@ private val logger = KotlinLogging.logger {}
  * LLM classifier using direct HTTP calls to OpenRouter with MistralAI/Mistral-Nemo.
  * Classifies Discord messages as SCAM, SAFE, or UNSURE.
  */
-class LLMClassifier {
+class LLMClassifier : MessageClassifierInterface {
     private val httpClient: HttpClient
     private val objectMapper = ObjectMapper().registerKotlinModule()
     private val modelName = "mistralai/mistral-nemo"
@@ -69,7 +69,7 @@ class LLMClassifier {
     /**
      * Classifies a Discord message using Mistral-Nemo.
      */
-    suspend fun classifyMessage(message: String): MessageClassification {
+    override suspend fun classifyMessage(message: String): MessageClassification {
         return try {
             var response: String
             val latency = measureTimeMillis {

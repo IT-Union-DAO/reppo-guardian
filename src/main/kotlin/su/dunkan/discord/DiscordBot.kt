@@ -4,27 +4,35 @@ import dev.kord.core.Kord
 import dev.kord.core.event.message.MessageCreateEvent
 import dev.kord.core.on
 import io.github.oshai.kotlinlogging.KotlinLogging
+import su.dunkan.config.SettingsManager
 import su.dunkan.llm.LLMClassifier
+import su.dunkan.llm.KoogLLMClassifier
+import su.dunkan.llm.MessageClassifierInterface
 import su.dunkan.llm.MessageClassification
 import su.dunkan.model.ScamVerdict
 import su.dunkan.shadow.ShadowCopyManager
 import su.dunkan.logging.JsonlLogger
 import su.dunkan.verification.VerificationManager
+import su.dunkan.commands.ChannelRegistrationCommand
+import su.dunkan.validation.ChannelValidator
 
 private val logger = KotlinLogging.logger {}
 
 /**
  * Main Discord bot implementation using Kord library.
  * Handles MessageCreateEvent and coordinates with other systems.
+ * Includes channel registration command functionality.
  */
 class DiscordBot(
     private val token: String,
     private val shadowCopyChannelId: String,
-    private val llmClassifier: LLMClassifier,
+    private val llmClassifier: MessageClassifierInterface,
     private val shadowCopyManager: ShadowCopyManager,
     private val jsonlLogger: JsonlLogger,
-    private val verificationManager: VerificationManager
+    private val verificationManager: VerificationManager,
+    private val settingsManager: SettingsManager
 ) {
+    private val useKoogClassifier = System.getenv("USE_KOOG_CLASSIFIER")?.toBoolean() ?: false
     private lateinit var kord: Kord
 
     /**
@@ -37,6 +45,16 @@ class DiscordBot(
             // Initialize components
             shadowCopyManager.initialize(kord)
             verificationManager.initialize(kord)
+            
+            // Register channel registration command
+            val channelValidator = ChannelValidator(kord)
+            val channelCommand = ChannelRegistrationCommand(
+                kord = kord,
+                settingsManager = settingsManager,
+                shadowCopyManager = shadowCopyManager,
+                channelValidator = channelValidator
+            )
+            channelCommand.registerCommand()
             
             // Register message event handler
             kord.on<MessageCreateEvent> {
@@ -79,8 +97,13 @@ class DiscordBot(
 
             logger.debug { "Processing message from ${event.message.author?.username}" }
             
-            // Classify message using LLM
-            val classification = llmClassifier.classifyMessage(event.message.content)
+            // Classify message using LLM (or Koog if enabled)
+            val classifier = if (useKoogClassifier) {
+                su.dunkan.llm.KoogLLMClassifier()
+            } else {
+                llmClassifier
+            }
+            val classification = classifier.classifyMessage(event.message.content)
             
             // Handle based on classification
             when (classification.verdict) {

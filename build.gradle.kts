@@ -33,6 +33,10 @@ dependencies {
     // Logging
     implementation(libs.kotlin.logging)
     
+    // Koog AI Agent integration
+    implementation(libs.koog.agents)
+    implementation("ai.koog:prompt-executor-llms-all:0.5.3")
+    
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotlin.test.junit)
 }

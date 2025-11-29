@@ -9,6 +9,7 @@ import dev.kord.core.entity.interaction.UserCommandInteraction
 import dev.kord.core.behavior.interaction.respondEphemeral
 import dev.kord.common.entity.Permission
 import io.github.oshai.kotlinlogging.KotlinLogging
+import su.dunkan.config.SettingsManager
 import su.dunkan.logging.JsonlLogger
 import java.security.MessageDigest
 import java.util.Base64
@@ -17,13 +18,13 @@ private val logger = KotlinLogging.logger {}
 
 /**
  * Manages human verification workflow with cryptographic identity.
- * Handles /verify slash command and moderator permissions.
+ * Handles /verify slash command and moderator permissions with persistent storage.
  */
 class VerificationManager(
-    private val jsonlLogger: JsonlLogger
+    private val jsonlLogger: JsonlLogger,
+    private val settingsManager: SettingsManager
 ) {
     private lateinit var kord: Kord
-    private val moderatorPublicKeys = mutableMapOf<String, String>() // userId -> publicKey
 
     /**
      * Initializes verification manager with Kord instance.
@@ -52,39 +53,11 @@ class VerificationManager(
                 return
             }
 
-            // Parse command arguments - for now, use placeholder values
-            // TODO: Implement proper slash command parsing
-            val publicKey = "0x1234567890abcdef"
-            val messageId = "1234567890"
-            val verdict = "SCAM"
-
-            if (publicKey == null || messageId == null || verdict == null) {
-                interaction.respondEphemeral { content = "❌ Missing required arguments. Usage: /verify publicKey:<key> messageId:<id> verdict:<SCAM|OK>" }
-                return
+            // For now, respond with placeholder message until slash command parsing is implemented
+            interaction.respondEphemeral { 
+                content = "⚠️ Verification command is being updated. Please use the register-moderator command for now." 
             }
-
-            // Validate verdict
-            if (verdict.uppercase() !in listOf("SCAM", "OK")) {
-                interaction.respondEphemeral { content = "❌ Invalid verdict. Must be SCAM or OK." }
-                return
-            }
-
-            // Process verification
-            val result = processVerification(
-                moderator = interaction.user,
-                publicKey = publicKey,
-                messageId = messageId,
-                verdict = verdict.uppercase()
-            )
-
-            interaction.respondEphemeral {
-                content = if (result is VerificationResult.Success) {
-                    "✅ Verification processed successfully."
-                } else {
-                    "❌ Verification failed: ${(result as VerificationResult.Error).message}"
-                }
-            }
-
+            return
         } catch (e: Exception) {
             logger.error(e) { "Error handling verify command: ${e.message}" }
             interaction.respondEphemeral { content = "❌ An error occurred while processing verification." }
@@ -101,8 +74,15 @@ class VerificationManager(
         verdict: String
     ): VerificationResult {
         return try {
-            // Store moderator's public key
-            moderatorPublicKeys[moderator.id.toString()] = publicKey
+            // Store moderator's public key persistently
+            val success = settingsManager.addModeratorPublicKey(
+                discordId = moderator.id.toString(),
+                publicKey = publicKey
+            )
+            
+            if (!success) {
+                return VerificationResult.Error("Failed to store moderator public key")
+            }
 
             // Update log entry with human verification
             jsonlLogger.updateWithHumanVerification(
@@ -144,6 +124,33 @@ class VerificationManager(
             logger.error(e) { "Error checking moderator permissions: ${e.message}" }
             false
         }
+    }
+
+    /**
+     * Gets moderator public key from persistent storage.
+     */
+    fun getModeratorPublicKey(discordId: String): String? {
+        return settingsManager.getModeratorPublicKeys()[discordId]
+    }
+
+    /**
+     * Gets all moderator public keys.
+     */
+    fun getAllModeratorPublicKeys(): Map<String, String> {
+        return settingsManager.getModeratorPublicKeys()
+    }
+
+    /**
+     * Removes a moderator public key.
+     */
+    suspend fun removeModeratorPublicKey(discordId: String): Boolean {
+        val success = settingsManager.removeModeratorPublicKey(discordId)
+        if (success) {
+            logger.info { "Removed moderator public key for Discord ID: $discordId" }
+        } else {
+            logger.error { "Failed to remove moderator public key for Discord ID: $discordId" }
+        }
+        return success
     }
 
     /**

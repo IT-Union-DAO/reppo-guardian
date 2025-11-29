@@ -10,12 +10,18 @@ discord:
     token: "${DISCORD_BOT_TOKEN}"
     shadow_copy_channel_id: "${SHADOW_COPY_CHANNEL_ID}"
 
-# LLM Configuration
+# LLM Configuration (Legacy - kept for reference)
 llm:
     provider: "openrouter"
     model: "mistralai/mistral-nemo"
     api_key: "${OPENROUTER_API_KEY}"
     base_url: "https://openrouter.ai/api/v1"
+
+# Koog Configuration
+koog:
+  openrouter:
+    apikey: ${OPENROUTER_API_KEY}
+    baseUrl: https://openrouter.ai
 
 # Logging Configuration
 logging:
