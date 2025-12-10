@@ -1,10 +1,8 @@
 package su.dunkan.config
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import io.github.oshai.kotlinlogging.KotlinLogging
-import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -26,7 +24,6 @@ class SettingsManager(
     private val changeListeners = mutableListOf<(Settings) -> Unit>()
     private val objectMapper = ObjectMapper()
         .registerKotlinModule()
-        .registerModule(JavaTimeModule())
     
     private val settingsLock = ReentrantReadWriteLock()
     private var cachedSettings: Settings? = null
@@ -81,6 +78,11 @@ class SettingsManager(
     /**
      * Gets shadow copy channel ID with environment variable fallback.
      */
+    /**
+     * Gets shadow copy channel ID.
+     * @deprecated Use ApplicationConfiguration with dependency injection instead
+     */
+    @Deprecated("Use ApplicationConfiguration with dependency injection instead")
     fun getShadowCopyChannelId(): String? {
         val settings = getSettings()
         return settings.shadowCopy.channelId 
@@ -139,7 +141,7 @@ class SettingsManager(
     fun validateConfiguration(): Boolean {
         return try {
             val settings = getSettings()
-            validateSettings(settings) && validateFilePermissions()
+            validateSettings(settings)
         } catch (e: Exception) {
             logger.error(e) { "Configuration validation failed: ${e.message}" }
             false
@@ -173,7 +175,7 @@ class SettingsManager(
             // Check if we should migrate from environment variables
             val envShadowChannel = System.getenv("SHADOW_COPY_CHANNEL_ID")
             if (envShadowChannel != null) {
-                logger.info { "Migrating shadow copy channel from environment variable" }
+                logger.warn { "Migrating shadow copy channel from environment variable (deprecated)" }
                 val migratedSettings = defaultSettings.copy(
                     shadowCopy = defaultSettings.shadowCopy.copy(channelId = envShadowChannel),
                     metadata = defaultSettings.metadata.copy(
@@ -260,25 +262,74 @@ class SettingsManager(
     }
     
     /**
-     * Validates file permissions for settings directory.
+     * Validates file permissions for settings directory and file.
+     * Tests read, write, and directory creation permissions.
      */
     private fun validateFilePermissions(): Boolean {
+        val parentDir = try {
+            settingsFile.parent ?: return false
+        } catch (e: Exception) {
+            logger.error(e) { "Failed to get parent directory of settings file: ${e.message}" }
+            return false
+        }
+        var testFile: Path? = null
+        
         return try {
-            val parentDir = settingsFile.parent ?: return false
+            // Validate parent is actually a directory
+            if (Files.exists(parentDir) && !Files.isDirectory(parentDir)) {
+                logger.error { "Settings parent path exists but is not a directory: $parentDir" }
+                return false
+            }
             
+            // Test directory creation permissions
             if (!Files.exists(parentDir)) {
                 Files.createDirectories(parentDir)
             }
             
-            // Test write permissions
-            val testFile = parentDir.resolve(".settings_test")
-            Files.writeString(testFile, "test")
-            Files.deleteIfExists(testFile)
+            // Test read permissions on existing directory
+            if (!Files.isReadable(parentDir)) {
+                logger.error { "Settings directory is not readable: $parentDir" }
+                return false
+            }
+            
+            // Test write permissions with atomic operation
+            testFile = parentDir.resolve(".settings_test_${System.currentTimeMillis()}")
+            Files.writeString(testFile, "test", StandardOpenOption.CREATE_NEW)
+            
+            // Test read back what we wrote
+            val readBack = Files.readString(testFile)
+            if (readBack != "test") {
+                logger.error { "Settings directory read-write test failed" }
+                return false
+            }
+            
+            // Test that we can create settings file specifically
+            val settingsTest = parentDir.resolve("settings_test.json")
+            Files.writeString(settingsTest, "{}", StandardOpenOption.CREATE_NEW)
+            Files.deleteIfExists(settingsTest)
             
             true
         } catch (e: Exception) {
             logger.error(e) { "File permissions validation failed: ${e.message}" }
             false
+        } finally {
+            // Cleanup test files in finally block to prevent resource leaks
+            testFile?.let { file ->
+                try {
+                    Files.deleteIfExists(file)
+                } catch (cleanupException: Exception) {
+                    logger.warn(cleanupException) { "Failed to cleanup test file: $file" }
+                }
+            }
+            
+            // Cleanup any other test files
+            try {
+                Files.list(parentDir)
+                    ?.filter { it.fileName.toString().startsWith(".settings_test") }
+                    ?.forEach { Files.deleteIfExists(it) }
+            } catch (cleanupException: Exception) {
+                logger.warn(cleanupException) { "Failed to cleanup test files in directory" }
+            }
         }
     }
     

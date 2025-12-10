@@ -1,4 +1,39 @@
 # Discord Anti-Scam LLM Agent
+
+## Quick Start
+
+### Prerequisites
+- Java 17+ or Docker
+- Discord Bot Token
+- OpenRouter API Key (or compatible LLM provider)
+
+### Installation
+
+1. **Clone the repository**
+```bash
+git clone https://github.com/your-org/reppo-guardian.git
+cd reppo-guardian
+```
+
+2. **Configure environment variables**
+```bash
+cp .env.example .env
+# Edit .env with your configuration
+```
+
+3. **Run the application**
+```bash
+# Using Gradle
+./gradlew run
+
+# Or using Docker
+docker-compose up -d
+```
+
+### Configuration
+
+The bot now uses **SQLite-based configuration** with type-safe settings. See the [Configuration Guide](#configuration-guide) for detailed setup instructions.
+
 ## Technical Specification
 ---
 
@@ -331,3 +366,196 @@ Kotlin + Kord + koog + Ktor MUST be used.
 Logs MUST preserve schema exactly.
 
 Shadow Delete is mandatory.
+
+---
+
+## Configuration Guide
+
+### Overview
+
+Reppo Guardian uses a modern SQLite-based configuration system with:
+- **Type-safe configuration classes** for compile-time validation
+- **Database persistence** for runtime configuration changes
+- **Environment variable overrides** for deployment flexibility
+- **Hot reload support** for configuration updates
+- **Migration system** for seamless upgrades
+
+### Configuration Structure
+
+The configuration is organized into several sections in `application.yaml`:
+
+#### 1. Discord Bot Configuration
+```yaml
+discord:
+    bot:
+        token: "${DISCORD_BOT_TOKEN}"
+        shadow_copy_channel_id: "${SHADOW_COPY_CHANNEL_ID}"
+        use_koog_classifier: "${USE_KOOG_CLASSIFIER:false}"
+        max_message_length: 2000
+        command_prefix: "!"
+        admin_role_id: "${DISCORD_ADMIN_ROLE_ID:}"
+        moderator_role_id: "${DISCORD_MODERATOR_ROLE_ID:}"
+```
+
+#### 2. LLM Configuration
+```yaml
+llm:
+    provider: "${LLM_PROVIDER:openrouter}"
+    model: "${LLM_MODEL:mistralai/mistral-nemo}"
+    api_key: "${OPENROUTER_API_KEY}"
+    base_url: "${OPENROUTER_BASE_URL:https://openrouter.ai/api/v1}"
+    temperature: "${LLM_TEMPERATURE:0.7}"
+    max_tokens: "${LLM_MAX_TOKENS:1000}"
+    timeout_ms: "${LLM_TIMEOUT_MS:30000}"
+    retry_attempts: "${LLM_RETRY_ATTEMPTS:3}"
+    retry_delay_ms: "${LLM_RETRY_DELAY_MS:1000}"
+```
+
+#### 3. Database Configuration
+```yaml
+database:
+    jdbc_url: "${DATABASE_URL:jdbc:sqlite:reppo-guardian.db}"
+    connection_pool:
+        maximum_pool_size: "${DB_MAX_POOL_SIZE:10}"
+        minimum_idle: "${DB_MIN_IDLE:2}"
+        connection_timeout_ms: "${DB_CONNECTION_TIMEOUT:30000}"
+        idle_timeout_ms: "${DB_IDLE_TIMEOUT:600000}"
+        max_lifetime_ms: "${DB_MAX_LIFETIME:1800000}"
+    sqlite:
+        enable_wal_mode: "${DB_ENABLE_WAL:true}"
+        enable_foreign_keys: "${DB_ENABLE_FK:true}"
+        synchronous_mode: "${DB_SYNC_MODE:NORMAL}"
+        cache_size_kb: "${DB_CACHE_SIZE:2000}"
+        temp_store: "${DB_TEMP_STORE:MEMORY}"
+```
+
+#### 4. Logging Configuration
+```yaml
+logging:
+    dataset_path: "${DATASET_PATH:dataset}"
+    log_level: "${LOG_LEVEL:INFO}"
+    enable_json_logging: "${ENABLE_JSON_LOGGING:true}"
+    max_file_size_mb: "${LOG_MAX_FILE_SIZE:100}"
+    max_files: "${LOG_MAX_FILES:10}"
+    enable_console_logging: "${LOG_ENABLE_CONSOLE:true}"
+    enable_file_logging: "${LOG_ENABLE_FILE:true}"
+```
+
+### Environment Variables
+
+Create a `.env` file with the following required variables:
+
+```bash
+# Required
+DISCORD_BOT_TOKEN=your_discord_bot_token_here
+SHADOW_COPY_CHANNEL_ID=your_shadow_copy_channel_id_here
+OPENROUTER_API_KEY=your_openrouter_api_key_here
+
+# Optional - Database
+DATABASE_URL=jdbc:sqlite:reppo-guardian.db
+
+# Optional - LLM
+LLM_PROVIDER=openrouter
+LLM_MODEL=mistralai/mistral-nemo
+LLM_TEMPERATURE=0.7
+
+# Optional - Logging
+DATASET_PATH=dataset
+LOG_LEVEL=INFO
+
+# Optional - Features
+USE_KOOG_CLASSIFIER=true
+DISCORD_ADMIN_ROLE_ID=
+DISCORD_MODERATOR_ROLE_ID=
+```
+
+### Configuration Management
+
+#### Runtime Configuration Updates
+
+The bot supports runtime configuration updates through the Discord interface:
+
+```bash
+# Update LLM model
+/config set llm.model "openai/gpt-4"
+
+# Update logging level
+/config set logging.log_level "DEBUG"
+
+# View current configuration
+/config get llm.model
+```
+
+#### Configuration Validation
+
+All configuration values are validated at startup:
+- **Type validation**: Ensures values match expected types
+- **Range validation**: Checks numeric values are within acceptable ranges
+- **Required field validation**: Verifies all required fields are present
+- **Dependency validation**: Ensures related configurations are consistent
+
+#### Configuration Encryption
+
+Sensitive configuration values can be encrypted:
+
+```yaml
+security:
+    enable_encryption: true
+    encryption_key: "${SECURITY_ENCRYPTION_KEY}"
+```
+
+### Migration from Previous Versions
+
+If you're upgrading from a version that used JSON configuration:
+
+1. **Backup existing configuration**
+2. **Run the migration tool** (automatic on first startup)
+3. **Verify migration results**
+4. **Update environment variables**
+
+See the [Migration Guide](docs/MIGRATION.md) for detailed instructions.
+
+### Advanced Configuration
+
+#### Connection Pooling
+The bot uses HikariCP for database connection pooling with configurable parameters for optimal performance.
+
+#### SQLite Optimization
+SQLite is configured with WAL mode, foreign key constraints, and optimized cache settings for production workloads.
+
+#### Health Monitoring
+Built-in health checks monitor database connectivity, configuration validity, and system resources.
+
+#### Backup System
+Automatic configuration backups with configurable retention policies and encryption support.
+
+### Troubleshooting
+
+#### Common Issues
+
+1. **Database Connection Failed**
+   - Check `DATABASE_URL` environment variable
+   - Verify file permissions for SQLite database
+   - Ensure connection pool settings are appropriate
+
+2. **Configuration Validation Errors**
+   - Review application.yaml syntax
+   - Check environment variable names
+   - Verify required fields are present
+
+3. **Migration Failures**
+   - Ensure backup directory exists
+   - Check file permissions
+   - Review migration logs
+
+#### Debug Mode
+
+Enable debug mode for detailed logging:
+
+```bash
+APP_DEBUG=true
+LOG_LEVEL=DEBUG
+LOG_SQL_QUERIES=true
+```
+
+For more troubleshooting information, see the [Troubleshooting Guide](docs/TROUBLESHOOTING.md).

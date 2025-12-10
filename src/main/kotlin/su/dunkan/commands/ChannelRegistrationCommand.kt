@@ -12,7 +12,8 @@ import dev.kord.common.entity.Snowflake
 import dev.kord.rest.builder.interaction.ChatInputCreateBuilder
 import dev.kord.rest.builder.interaction.string
 import io.github.oshai.kotlinlogging.KotlinLogging
-import su.dunkan.config.SettingsManager
+import su.dunkan.config.ApplicationConfiguration
+import su.dunkan.database.ConfigurationRepository
 import su.dunkan.shadow.ShadowCopyManager
 import su.dunkan.validation.ChannelValidator
 import java.util.regex.Pattern
@@ -22,12 +23,14 @@ private val logger = KotlinLogging.logger {}
 /**
  * Handles Discord slash command for registering shadow copy channels.
  * Provides admin-only channel registration with validation.
+ * Updated to use dependency injection and configuration management.
  */
 class ChannelRegistrationCommand(
     private val kord: Kord,
-    private val settingsManager: SettingsManager,
+    private val configuration: ApplicationConfiguration,
     private val shadowCopyManager: ShadowCopyManager,
-    private val channelValidator: ChannelValidator
+    private val channelValidator: ChannelValidator,
+    private val configurationRepository: ConfigurationRepository
 ) {
     
     companion object {
@@ -95,8 +98,18 @@ class ChannelRegistrationCommand(
             // Get current channel ID for comparison
             val currentChannelId = shadowCopyManager.getShadowCopyChannelId()
             
-            // Update settings
-            val success = shadowCopyManager.updateShadowCopyChannelId(targetChannelId)
+            // Update configuration in database
+            val success = try {
+                // Update Discord configuration in database
+                val updatedConfig = configuration.discordConfiguration.copy(
+                    shadowCopyChannelId = targetChannelId
+                )
+                configurationRepository.saveDiscordConfiguration(updatedConfig)
+                true
+            } catch (e: Exception) {
+                logger.error(e) { "Failed to update shadow copy channel in database" }
+                false
+            }
             
             if (success) {
                 val channel = kord.getChannel(Snowflake(targetChannelId)) as? TextChannel

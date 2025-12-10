@@ -1,10 +1,9 @@
 package su.dunkan.config
 
+
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize
 import com.fasterxml.jackson.databind.annotation.JsonSerialize
-import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer
-import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer
 import java.time.LocalDateTime
 
 /**
@@ -76,13 +75,9 @@ data class MetadataSettings(
     val version: String = "1.0.0",
     
     @param:JsonProperty("created_at")
-    @param:JsonSerialize(using = LocalDateTimeSerializer::class)
-    @param:JsonDeserialize(using = LocalDateTimeDeserializer::class)
     val createdAt: LocalDateTime = LocalDateTime.now(),
     
     @param:JsonProperty("updated_at")
-    @param:JsonSerialize(using = LocalDateTimeSerializer::class)
-    @param:JsonDeserialize(using = LocalDateTimeDeserializer::class)
     val updatedAt: LocalDateTime = LocalDateTime.now(),
     
     @param:JsonProperty("migrated_from_env")

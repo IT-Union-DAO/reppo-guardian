@@ -1,8 +1,6 @@
 package su.dunkan.model
 
-import com.fasterxml.jackson.annotation.JsonFormat
-import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer
-import com.fasterxml.jackson.databind.annotation.JsonSerialize
+
 import java.time.LocalDateTime
 
 /**

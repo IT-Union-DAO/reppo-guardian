@@ -2,28 +2,110 @@ ktor:
     application:
         modules:
             - su.dunkan.ApplicationKt.module
+            - su.dunkan.di.applicationModule
     deployment:
         port: 8080
+        host: "0.0.0.0"
 
 # Discord Bot Configuration
 discord:
-    token: "${DISCORD_BOT_TOKEN}"
-    shadow_copy_channel_id: "${SHADOW_COPY_CHANNEL_ID}"
+    bot:
+        token: "${DISCORD_BOT_TOKEN}"
+        shadow_copy_channel_id: "${SHADOW_COPY_CHANNEL_ID}"
+        use_koog_classifier: "${USE_KOOG_CLASSIFIER:false}"
+        max_message_length: 2000
+        command_prefix: "!"
+        admin_role_id: "${DISCORD_ADMIN_ROLE_ID:}"
+        moderator_role_id: "${DISCORD_MODERATOR_ROLE_ID:}"
+    koog_classifier:
+        enabled: "${USE_KOOG_CLASSIFIER:false}"
+        provider: "openrouter"
+        model: "mistralai/mistral-nemo"
+        confidence_threshold: 0.7
+        timeout_ms: 30000
 
-# LLM Configuration (Legacy - kept for reference)
+# LLM Configuration
 llm:
-    provider: "openrouter"
-    model: "mistralai/mistral-nemo"
+    provider: "${LLM_PROVIDER:openrouter}"
+    model: "${LLM_MODEL:mistralai/mistral-nemo}"
     api_key: "${OPENROUTER_API_KEY}"
-    base_url: "https://openrouter.ai/api/v1"
+    base_url: "${OPENROUTER_BASE_URL:https://openrouter.ai/api/v1}"
+    temperature: "${LLM_TEMPERATURE:0.7}"
+    max_tokens: "${LLM_MAX_TOKENS:1000}"
+    timeout_ms: "${LLM_TIMEOUT_MS:30000}"
+    retry_attempts: "${LLM_RETRY_ATTEMPTS:3}"
+    retry_delay_ms: "${LLM_RETRY_DELAY_MS:1000}"
 
 # Koog Configuration
 koog:
-  openrouter:
-    apikey: ${OPENROUTER_API_KEY}
-    baseUrl: https://openrouter.ai
+    openrouter:
+        apikey: "${OPENROUTER_API_KEY}"
+        baseUrl: "${OPENROUTER_BASE_URL:https://openrouter.ai}"
+        timeout_ms: "${KOOG_TIMEOUT_MS:30000}"
+        max_retries: "${KOOG_MAX_RETRIES:3}"
+
+# Database Configuration
+database:
+    jdbc_url: "${DATABASE_URL:jdbc:sqlite:reppo-guardian.db}"
+    connection_pool:
+        maximum_pool_size: "${DB_MAX_POOL_SIZE:10}"
+        minimum_idle: "${DB_MIN_IDLE:2}"
+        connection_timeout_ms: "${DB_CONNECTION_TIMEOUT:30000}"
+        idle_timeout_ms: "${DB_IDLE_TIMEOUT:600000}"
+        max_lifetime_ms: "${DB_MAX_LIFETIME:1800000}"
+    sqlite:
+        enable_wal_mode: "${DB_ENABLE_WAL:true}"
+        enable_foreign_keys: "${DB_ENABLE_FK:true}"
+        synchronous_mode: "${DB_SYNC_MODE:NORMAL}"
+        cache_size_kb: "${DB_CACHE_SIZE:2000}"
+        temp_store: "${DB_TEMP_STORE:MEMORY}"
+    migration:
+        enabled: "${DB_MIGRATION_ENABLED:true}"
+        baseline_on_migrate: "${DB_BASELINE_ON_MIGRATE:false}"
+        validate_on_migrate: "${DB_VALIDATE_ON_MIGRATE:true}"
+        out_of_order: "${DB_OUT_OF_ORDER:false}"
 
 # Logging Configuration
 logging:
-    dataset_path: "dataset"
-    log_level: "INFO"
+    dataset_path: "${DATASET_PATH:dataset}"
+    log_level: "${LOG_LEVEL:INFO}"
+    enable_json_logging: "${ENABLE_JSON_LOGGING:true}"
+    max_file_size_mb: "${LOG_MAX_FILE_SIZE:100}"
+    max_files: "${LOG_MAX_FILES:10}"
+    enable_console_logging: "${LOG_ENABLE_CONSOLE:true}"
+    enable_file_logging: "${LOG_ENABLE_FILE:true}"
+    log_sql_queries: "${LOG_SQL_QUERIES:false}"
+    log_slow_queries_ms: "${LOG_SLOW_QUERIES_MS:1000}"
+
+# Application Configuration
+application:
+    name: "Reppo Guardian"
+    version: "1.0.0"
+    environment: "${APP_ENVIRONMENT:development}"
+    debug: "${APP_DEBUG:false}"
+    health_check:
+        enabled: "${HEALTH_CHECK_ENABLED:true}"
+        interval_seconds: "${HEALTH_CHECK_INTERVAL:60}"
+        timeout_ms: "${HEALTH_CHECK_TIMEOUT:5000}"
+    metrics:
+        enabled: "${METRICS_ENABLED:true}"
+        collection_interval_seconds: "${METRICS_INTERVAL:30}"
+    security:
+        enable_encryption: "${SECURITY_ENABLE_ENCRYPTION:false}"
+        encryption_key: "${SECURITY_ENCRYPTION_KEY:}"
+        moderator_public_keys: "${MODERATOR_PUBLIC_KEYS:}"
+    backup:
+        enabled: "${BACKUP_ENABLED:true}"
+        interval_hours: "${BACKUP_INTERVAL_HOURS:24}"
+        retention_days: "${BACKUP_RETENTION_DAYS:30}"
+        path: "${BACKUP_PATH:backups}"
+
+# Moderator Configuration
+moderation:
+    auto_ban_threshold: "${MOD_AUTO_BAN_THRESHOLD:3}"
+    warning_threshold: "${MOD_WARNING_THRESHOLD:1}"
+    ban_duration_hours: "${MOD_BAN_DURATION_HOURS:24}"
+    enable_shadow_copy: "${MOD_ENABLE_SHADOW_COPY:true}"
+    enable_audit_log: "${MOD_ENABLE_AUDIT_LOG:true}"
+    appeal_process_enabled: "${MOD_APPEAL_ENABLED:true}"
+    appeal_window_hours: "${MOD_APPEAL_WINDOW_HOURS:72}"

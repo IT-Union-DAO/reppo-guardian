@@ -4,6 +4,8 @@ import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.clients.openrouter.OpenRouterLLMClient
 import ai.koog.prompt.executor.llms.SingleLLMPromptExecutor
 import io.github.oshai.kotlinlogging.KotlinLogging
+import su.dunkan.config.ApplicationConfiguration
+import su.dunkan.model.MessageClassification
 import su.dunkan.model.ScamVerdict
 import kotlin.system.measureTimeMillis
 
@@ -13,12 +15,13 @@ private val logger = KotlinLogging.logger {}
  * LLM classifier using Koog OpenRouter client directly.
  * Uses direct client approach instead of predefined models to avoid import issues.
  * Maintains MessageClassification interface for backward compatibility.
+ * Updated to use dependency injection and configuration management.
  */
 class KoogLLMClassifier : MessageClassifierInterface {
-    private val openRouterClient = OpenRouterLLMClient(System.getenv("OPENROUTER_API_KEY") 
-        ?: error("OPENROUTER_API_KEY not set"))
-    private val promptExecutor = SingleLLMPromptExecutor(openRouterClient)
-    private val modelName = "mistralai/mistral-nemo"
+    private val openRouterClient: OpenRouterLLMClient
+    private val promptExecutor: SingleLLMPromptExecutor
+    private val modelName: String
+    private val configuration: ApplicationConfiguration?
     
     // Required prompt from README.md
     private val systemPrompt = """
@@ -39,11 +42,36 @@ class KoogLLMClassifier : MessageClassifierInterface {
     """.trimIndent()
     
     /**
-     * Creates KoogLLMClassifier with OpenRouter client.
-     * Uses GPT-4o as the most reliable model.
+     * Creates KoogLLMClassifier with default environment variables.
+     * Kept for backward compatibility but should be replaced with DI constructor.
+     * @deprecated Use constructor with ApplicationConfiguration instead
      */
+    @Deprecated("Use constructor with ApplicationConfiguration instead")
     constructor() {
-        logger.info { "KoogLLMClassifier initialized with model: $modelName" }
+        val apiKey = System.getenv("OPENROUTER_API_KEY") 
+            ?: error("OPENROUTER_API_KEY not set")
+        this.openRouterClient = OpenRouterLLMClient(apiKey)
+        this.promptExecutor = SingleLLMPromptExecutor(openRouterClient)
+        this.modelName = "mistralai/mistral-nemo"
+        this.configuration = null
+        
+        logger.info { "KoogLLMClassifier initialized with model: $modelName (legacy mode)" }
+    }
+    
+    /**
+     * Creates KoogLLMClassifier with injected configuration.
+     * Preferred constructor for dependency injection.
+     */
+    constructor(configuration: ApplicationConfiguration) {
+        val apiKey = configuration.llmConfiguration.apiKey
+            ?: error("LLM API key not configured")
+        
+        this.openRouterClient = OpenRouterLLMClient(apiKey)
+        this.promptExecutor = SingleLLMPromptExecutor(openRouterClient)
+        this.modelName = configuration.llmConfiguration.model
+        this.configuration = configuration
+        
+        logger.info { "KoogLLMClassifier initialized with model: $modelName (DI mode)" }
     }
     
     /**

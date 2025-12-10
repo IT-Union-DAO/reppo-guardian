@@ -1,19 +1,25 @@
 package su.dunkan.discord
 
+import com.fasterxml.jackson.databind.SerializationFeature
+import dev.kord.common.http.httpEngine
 import dev.kord.core.Kord
+import dev.kord.core.builder.kord.KordBuilder
+import dev.kord.core.builder.kord.configure
 import dev.kord.core.event.message.MessageCreateEvent
 import dev.kord.core.on
 import io.github.oshai.kotlinlogging.KotlinLogging
-import su.dunkan.config.SettingsManager
-import su.dunkan.llm.LLMClassifier
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.jackson.jackson
+import su.dunkan.config.ApplicationConfiguration
+import su.dunkan.config.DiscordConfiguration
 import su.dunkan.llm.KoogLLMClassifier
 import su.dunkan.llm.MessageClassifierInterface
-import su.dunkan.llm.MessageClassification
 import su.dunkan.model.ScamVerdict
 import su.dunkan.shadow.ShadowCopyManager
 import su.dunkan.logging.JsonlLogger
 import su.dunkan.verification.VerificationManager
 import su.dunkan.commands.ChannelRegistrationCommand
+import su.dunkan.model.MessageClassification
 import su.dunkan.validation.ChannelValidator
 
 private val logger = KotlinLogging.logger {}
@@ -22,6 +28,7 @@ private val logger = KotlinLogging.logger {}
  * Main Discord bot implementation using Kord library.
  * Handles MessageCreateEvent and coordinates with other systems.
  * Includes channel registration command functionality.
+ * Updated to use dependency injection and configuration management.
  */
 class DiscordBot(
     private val token: String,
@@ -30,18 +37,27 @@ class DiscordBot(
     private val shadowCopyManager: ShadowCopyManager,
     private val jsonlLogger: JsonlLogger,
     private val verificationManager: VerificationManager,
-    private val settingsManager: SettingsManager
+    private val configuration: ApplicationConfiguration
 ) {
-    private val useKoogClassifier = System.getenv("USE_KOOG_CLASSIFIER")?.toBoolean() ?: false
-    private lateinit var kord: Kord
+    // Use configuration instead of environment variable
+    private val useKoogClassifier = configuration.discord.bot.useKoogClassifier
+    lateinit var kord: Kord
 
     /**
      * Starts Discord bot and registers event handlers.
      */
     suspend fun start() {
         try {
-            kord = Kord(token)
-            
+            kord = Kord(token) {
+                httpClient?.config {
+                    install(ContentNegotiation) {
+                        jackson {
+                            enable(SerializationFeature.INDENT_OUTPUT)
+                        }
+                    }
+                }
+            }
+
             // Initialize components
             shadowCopyManager.initialize(kord)
             verificationManager.initialize(kord)
@@ -50,7 +66,7 @@ class DiscordBot(
             val channelValidator = ChannelValidator(kord)
             val channelCommand = ChannelRegistrationCommand(
                 kord = kord,
-                settingsManager = settingsManager,
+                configuration = configuration,
                 shadowCopyManager = shadowCopyManager,
                 channelValidator = channelValidator
             )
@@ -99,7 +115,8 @@ class DiscordBot(
             
             // Classify message using LLM (or Koog if enabled)
             val classifier = if (useKoogClassifier) {
-                su.dunkan.llm.KoogLLMClassifier()
+                // Create Koog classifier with configuration
+                KoogLLMClassifier(configuration)
             } else {
                 llmClassifier
             }

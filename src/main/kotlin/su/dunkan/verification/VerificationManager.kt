@@ -9,7 +9,8 @@ import dev.kord.core.entity.interaction.UserCommandInteraction
 import dev.kord.core.behavior.interaction.respondEphemeral
 import dev.kord.common.entity.Permission
 import io.github.oshai.kotlinlogging.KotlinLogging
-import su.dunkan.config.SettingsManager
+import su.dunkan.config.ApplicationConfiguration
+import su.dunkan.database.ConfigurationRepository
 import su.dunkan.logging.JsonlLogger
 import java.security.MessageDigest
 import java.util.Base64
@@ -19,11 +20,14 @@ private val logger = KotlinLogging.logger {}
 /**
  * Manages human verification workflow with cryptographic identity.
  * Handles /verify slash command and moderator permissions with persistent storage.
+ * Updated to use dependency injection and configuration management.
  */
 class VerificationManager(
     private val jsonlLogger: JsonlLogger,
-    private val settingsManager: SettingsManager
+    private val configuration: ApplicationConfiguration,
+    private val configurationRepository: ConfigurationRepository
 ) {
+    private lateinit var kord: Kord
     private lateinit var kord: Kord
 
     /**
@@ -75,14 +79,10 @@ class VerificationManager(
     ): VerificationResult {
         return try {
             // Store moderator's public key persistently
-            val success = settingsManager.addModeratorPublicKey(
-                discordId = moderator.id.toString(),
+            configurationRepository.saveModeratorPublicKey(
+                userId = moderator.id.toString(),
                 publicKey = publicKey
             )
-            
-            if (!success) {
-                return VerificationResult.Error("Failed to store moderator public key")
-            }
 
             // Update log entry with human verification
             jsonlLogger.updateWithHumanVerification(
@@ -129,28 +129,43 @@ class VerificationManager(
     /**
      * Gets moderator public key from persistent storage.
      */
-    fun getModeratorPublicKey(discordId: String): String? {
-        return settingsManager.getModeratorPublicKeys()[discordId]
+    suspend fun getModeratorPublicKey(discordId: String): String? {
+        return try {
+            configurationRepository.getModeratorPublicKey(discordId)
+        } catch (e: Exception) {
+            logger.error(e) { "Failed to get moderator public key for Discord ID: $discordId" }
+            null
+        }
     }
 
     /**
      * Gets all moderator public keys.
      */
-    fun getAllModeratorPublicKeys(): Map<String, String> {
-        return settingsManager.getModeratorPublicKeys()
+    suspend fun getAllModeratorPublicKeys(): Map<String, String> {
+        return try {
+            configurationRepository.getAllModeratorPublicKeys()
+        } catch (e: Exception) {
+            logger.error(e) { "Failed to get all moderator public keys" }
+            emptyMap()
+        }
     }
 
     /**
      * Removes a moderator public key.
      */
     suspend fun removeModeratorPublicKey(discordId: String): Boolean {
-        val success = settingsManager.removeModeratorPublicKey(discordId)
-        if (success) {
-            logger.info { "Removed moderator public key for Discord ID: $discordId" }
-        } else {
-            logger.error { "Failed to remove moderator public key for Discord ID: $discordId" }
+        return try {
+            configurationRepository.deleteModeratorPublicKey(discordId).also { success ->
+                if (success) {
+                    logger.info { "Removed moderator public key for Discord ID: $discordId" }
+                } else {
+                    logger.error { "Failed to remove moderator public key for Discord ID: $discordId" }
+                }
+            }
+        } catch (e: Exception) {
+            logger.error(e) { "Failed to remove moderator public key for Discord ID: $discordId" }
+            false
         }
-        return success
     }
 
     /**

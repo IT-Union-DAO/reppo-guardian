@@ -1,10 +1,11 @@
 package su.dunkan.logging
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import dev.kord.core.entity.Message
 import io.github.oshai.kotlinlogging.KotlinLogging
+import su.dunkan.config.ApplicationConfiguration
+import su.dunkan.config.LoggingConfiguration
 import su.dunkan.llm.MessageClassification
 import su.dunkan.model.SpamLogEntry
 import java.io.File
@@ -21,22 +22,76 @@ private val logger = KotlinLogging.logger {}
 /**
  * JSON Lines logger for RLHF dataset generation.
  * Follows exact schema from README.md with privacy protection.
+ * Updated to use dependency injection and configuration management.
  */
 class JsonlLogger {
     private val objectMapper = ObjectMapper()
         .registerKotlinModule()
-        .registerModule(JavaTimeModule())
     private val timestampFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private val isoFormatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
     
-    private val datasetPath = System.getenv("DATASET_PATH") ?: "dataset"
+    private val configuration: LoggingConfiguration?
+    private val datasetPath: String
+    private val enableJsonLogging: Boolean
+    private val enableConsoleLogging: Boolean
+    private val enableFileLogging: Boolean
+    private val maxFileSizeMb: Int
+    private val maxFiles: Int
+    private val logLevel: String
+    
     private var currentLogFile: File? = null
     private var currentDate: String = ""
+    private var currentFileSize: Long = 0
 
-    init {
-        // Ensure dataset directory exists
-        File(datasetPath).mkdirs()
-        logger.info { "JSONL Logger initialized with dataset path: $datasetPath" }
+    /**
+     * Creates JsonlLogger with default environment variables.
+     * Kept for backward compatibility but should be replaced with DI constructor.
+     * @deprecated Use constructor with ApplicationConfiguration instead
+     */
+    @Deprecated("Use constructor with ApplicationConfiguration instead")
+    constructor() {
+        this.configuration = null
+        this.datasetPath = System.getenv("DATASET_PATH") ?: "dataset"
+        this.enableJsonLogging = System.getenv("ENABLE_JSON_LOGGING")?.toBoolean() ?: true
+        this.enableConsoleLogging = true // Default for legacy mode
+        this.enableFileLogging = true // Default for legacy mode
+        this.maxFileSizeMb = 100 // Default
+        this.maxFiles = 10 // Default
+        this.logLevel = System.getenv("LOG_LEVEL") ?: "INFO"
+        
+        initializeLogger()
+    }
+    
+    /**
+     * Creates JsonlLogger with injected configuration.
+     * Preferred constructor for dependency injection.
+     */
+    constructor(configuration: ApplicationConfiguration) {
+        this.configuration = configuration.loggingConfiguration
+        this.datasetPath = configuration.loggingConfiguration.datasetPath
+        this.enableJsonLogging = configuration.loggingConfiguration.enableJsonLogging
+        this.enableConsoleLogging = configuration.loggingConfiguration.enableConsoleLogging
+        this.enableFileLogging = configuration.loggingConfiguration.enableFileLogging
+        this.maxFileSizeMb = configuration.loggingConfiguration.maxFileSizeMb
+        this.maxFiles = configuration.loggingConfiguration.maxFiles
+        this.logLevel = configuration.loggingConfiguration.logLevel
+        
+        initializeLogger()
+    }
+    
+    /**
+     * Initializes the logger with current configuration.
+     */
+    private fun initializeLogger() {
+        if (enableFileLogging) {
+            // Ensure dataset directory exists
+            File(datasetPath).mkdirs()
+            logger.info { "JSONL Logger initialized with dataset path: $datasetPath" }
+        }
+        
+        if (!enableJsonLogging) {
+            logger.warn { "JSON logging is disabled" }
+        }
     }
 
     /**
@@ -121,14 +176,51 @@ class JsonlLogger {
     }
 
     /**
-     * Writes a log entry to the appropriate JSONL file.
+     * Writes a log entry to appropriate JSONL file.
      */
     private suspend fun writeLogEntry(logEntry: SpamLogEntry) {
+        if (!enableJsonLogging) {
+            return // JSON logging disabled
+        }
+        
+        if (!enableFileLogging) {
+            // Log to console if file logging is disabled
+            if (enableConsoleLogging) {
+                val jsonLine = objectMapper.writeValueAsString(logEntry)
+                logger.info { "JSONL: $jsonLine" }
+            }
+            return
+        }
+        
         // Check if we need to rotate to a new file
         val today = LocalDateTime.now().format(timestampFormatter)
         if (today != currentDate) {
             rotateLogFile(today)
         }
+        
+        // Check file size and rotate if needed
+        currentLogFile?.let { file ->
+            if (file.length() > maxFileSizeMb * 1024 * 1024) {
+                rotateLogFile(today)
+            }
+        }
+
+        val jsonLine = objectMapper.writeValueAsString(logEntry)
+        currentLogFile?.let { file ->
+            Files.writeString(
+                file.toPath(),
+                "$jsonLine\n",
+                StandardOpenOption.CREATE,
+                StandardOpenOption.APPEND
+            )
+            currentFileSize += jsonLine.length + 1 // +1 for newline
+        }
+        
+        // Also log to console if enabled
+        if (enableConsoleLogging) {
+            logger.debug { "Logged entry: ${logEntry.messageId} -> ${logEntry.llmVerdict}" }
+        }
+    }
 
         val jsonLine = objectMapper.writeValueAsString(logEntry)
         currentLogFile?.let { file ->

@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.ktor)
+    kotlin("plugin.serialization") version "2.2.0"
 }
 
 group = "su.dunkan"
@@ -28,7 +29,7 @@ dependencies {
     
     // JSON processing
     implementation(libs.jackson.databind)
-    implementation(libs.jackson.datatype.jsr310)
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     
     // Logging
     implementation(libs.kotlin.logging)
@@ -37,6 +38,20 @@ dependencies {
     implementation(libs.koog.agents)
     implementation("ai.koog:prompt-executor-llms-all:0.5.3")
     
+    // Database dependencies
+    implementation("org.xerial:sqlite-jdbc:3.45.1.0")
+    implementation("com.zaxxer:HikariCP:5.0.1")
+    
+    // Koin dependency injection
+    implementation("io.insert-koin:koin-core:3.5.3")
+    implementation("io.insert-koin:koin-ktor:3.5.3")
+    implementation("io.insert-koin:koin-logger-slf4j:3.5.3")
+    
+    // Database migration
+    implementation("org.flywaydb:flyway-core:9.22.3")
+    
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotlin.test.junit)
+    testImplementation("io.insert-koin:koin-test:3.5.3")
+    testImplementation("org.xerial:sqlite-jdbc:3.45.1.0")
 }

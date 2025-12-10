@@ -1,5 +1,6 @@
 package su.dunkan.llm
 
+import su.dunkan.model.MessageClassification
 import su.dunkan.model.ScamVerdict
 
 /**

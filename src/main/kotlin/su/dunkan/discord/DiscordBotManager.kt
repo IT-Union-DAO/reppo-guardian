@@ -1,17 +1,18 @@
 package su.dunkan.discord
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import su.dunkan.config.SettingsManager
+import su.dunkan.config.ApplicationConfiguration
 
 private val logger = KotlinLogging.logger {}
 
 /**
  * Manages Discord bot lifecycle and coordinates with other systems.
- * Integrates with persistent settings for configuration management.
+ * Integrates with configuration management.
+ * Updated to use dependency injection and configuration management.
  */
 class DiscordBotManager(
     private val discordBot: DiscordBot,
-    private val settingsManager: SettingsManager
+    private val configuration: ApplicationConfiguration
 ) {
     /**
      * Initializes and starts the Discord bot.
@@ -27,16 +28,4 @@ class DiscordBotManager(
         }
     }
 
-//    /**
-//     * Stops the Discord bot gracefully.
-//     */
-//    suspend fun stop() {
-//        try {
-//            logger.info { "Stopping Discord bot manager..." }
-//            discordBot.stop()
-//            logger.info { "Discord bot manager stopped" }
-//        } catch (e: Exception) {
-//            logger.error(e) { "Error stopping Discord bot manager: ${e.message}" }
-//        }
-//    }
 }

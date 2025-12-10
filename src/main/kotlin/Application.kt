@@ -2,10 +2,15 @@ package su.dunkan
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.application.*
-import su.dunkan.config.SettingsManager
+import org.koin.ktor.ext.koin
+import org.koin.ktor.ext.koin.get
+import su.dunkan.config.ApplicationConfiguration
+import su.dunkan.database.DatabaseInitializer
+import su.dunkan.di.ApplicationLifecycleManager
 import su.dunkan.discord.DiscordBot
 import su.dunkan.discord.DiscordBotManager
-import su.dunkan.llm.LLMClassifier
+import su.dunkan.llm.KoogLLMClassifier
+import su.dunkan.llm.MessageClassifierInterface
 import su.dunkan.shadow.ShadowCopyManager
 import su.dunkan.logging.JsonlLogger
 import su.dunkan.verification.VerificationManager
@@ -13,48 +18,143 @@ import kotlinx.coroutines.runBlocking
 
 private val logger = KotlinLogging.logger {}
 
-fun main(args: Array<String>) = runBlocking {
+fun main(args: Array<String>): Unit = io.ktor.server.netty.EngineMain.main(args)
+
+fun Application.module() {
+    // Install Koin modules
+    installKoinModules()
+    
+    // Configure Ktor
+    configureSerialization()
+    configureRouting()
+    
+    // Initialize application components
+    initializeApplication()
+}
+
+/**
+ * Installs all Koin dependency injection modules.
+ */
+private fun Application.installKoinModules() {
+    logger.info { "Installing Koin dependency injection modules" }
+    
+    koin {
+        modules(
+            su.dunkan.di.applicationModule,
+            su.dunkan.di.databaseModule,
+            su.dunkan.di.configurationModule,
+            su.dunkan.di.exceptionHandlingModule
+        )
+    }
+}
+
+/**
+ * Initializes application components using dependency injection.
+ */
+private fun Application.initializeApplication() {
+    logger.info { "Initializing application components" }
+    
     try {
-        // Initialize settings manager first
-        val settingsManager = SettingsManager()
+        // Get dependencies from Koin
+        val lifecycleManager = get<ApplicationLifecycleManager>()
+        val configuration = get<ApplicationConfiguration>()
+        val databaseInitializer = get<DatabaseInitializer>()
+        
+        // Initialize application lifecycle
+        lifecycleManager.initialize(this)
         
         // Validate configuration
-        if (!settingsManager.validateConfiguration()) {
-            logger.error { "Settings validation failed. Please check configuration." }
-            return@runBlocking
+        val summary = configuration.getConfigurationSummary()
+        if (!summary.isProductionReady) {
+            logger.warn { 
+                "Configuration not production ready: " +
+                "discord=${summary.discordReady}, " +
+                "llm=${summary.llmReady}, " +
+                "logging=${summary.loggingReady}, " +
+                "database=${summary.databaseReady}" 
+            }
+        } else {
+            logger.info { "Configuration validation passed" }
         }
         
-        logger.info { "Settings loaded and validated successfully" }
+        // Initialize Discord bot and related components
+        initializeDiscordComponents()
         
-        // Initialize components with settings manager
-        val llmClassifier = LLMClassifier()
-        val shadowCopyManager = ShadowCopyManager(settingsManager)
-        val jsonlLogger = JsonlLogger()
-        val verificationManager = VerificationManager(jsonlLogger, settingsManager)
+        logger.info { "Application initialization completed successfully" }
         
-        // Create Discord bot
+    } catch (e: Exception) {
+        logger.error(e) { "Application initialization failed" }
+        throw e
+    }
+}
+
+/**
+ * Initializes Discord bot and related components.
+ */
+private fun Application.initializeDiscordComponents() {
+    logger.info { "Initializing Discord components" }
+    
+    try {
+        // Get dependencies from Koin
+        val configuration = get<ApplicationConfiguration>()
+        val llmClassifier = get<MessageClassifierInterface>()
+        
+        // Create managers with injected dependencies
+        val shadowCopyManager = ShadowCopyManager(configuration)
+        val jsonlLogger = JsonlLogger(configuration)
+        val configurationRepository = get<su.dunkan.database.ConfigurationRepository>()
+        val verificationManager = VerificationManager(jsonlLogger, configuration, configurationRepository)
+        
+        // Create Discord bot with injected configuration
         val discordBot = DiscordBot(
-            token = System.getenv("DISCORD_BOT_TOKEN") ?: error("DISCORD_BOT_TOKEN not set"),
-            shadowCopyChannelId = settingsManager.getShadowCopyChannelId() 
-                ?: error("Shadow copy channel ID not configured"),
+            token = configuration.discord.bot.token,
+            shadowCopyChannelId = configuration.discord.bot.shadowCopyChannelId,
             llmClassifier = llmClassifier,
             shadowCopyManager = shadowCopyManager,
             jsonlLogger = jsonlLogger,
             verificationManager = verificationManager,
-            settingsManager = settingsManager
+            configuration = configuration
         )
         
-        val botManager = DiscordBotManager(discordBot, settingsManager)
+        // Create bot manager
+        val botManager = DiscordBotManager(discordBot, configuration)
         
-        // Start bot (this will block)
-        botManager.start()
+        // Register channel registration command
+        val channelValidator = su.dunkan.validation.ChannelValidator(discordBot.kord)
+        val channelCommand = su.dunkan.commands.ChannelRegistrationCommand(
+            kord = discordBot.kord,
+            configuration = configuration,
+            shadowCopyManager = shadowCopyManager,
+            channelValidator = channelValidator,
+            configurationRepository = configurationRepository
+        )
+        // Run in coroutine since registerCommand is suspend
+        runBlocking {
+            channelCommand.registerCommand()
+        }
+        
+        // Start bot in a separate coroutine to avoid blocking the server
+        environment.monitor.subscribe(ApplicationStarted) {
+            logger.info { "Starting Discord bot after server startup" }
+            runBlocking {
+                try {
+                    botManager.start()
+                } catch (e: Exception) {
+                    logger.error(e) { "Failed to start Discord bot" }
+                }
+            }
+        }
+        
+        // Register shutdown hook
+        environment.monitor.subscribe(ApplicationStopping) {
+            logger.info { "Stopping Discord bot" }
+            botManager.stop()
+        }
+        
+        logger.info { "Discord components initialized successfully" }
         
     } catch (e: Exception) {
-        logger.error(e) { "Application failed to start: ${e.message}" }
+        logger.error(e) { "Failed to initialize Discord components" }
+        throw e
     }
-}
-
-fun Application.module() {
-    configureSerialization()
-    configureRouting()
 }
