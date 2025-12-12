@@ -8,6 +8,7 @@ ktor-client = "3.3.2"
 koog = "0.5.3"
 koin-bom = "4.1.1"  # Stable version
 koin-annotations = "2.3.1"
+ksp = "2.3.2"
 
 [libraries]
 koin-bom = { module = "io.insert-koin:koin-bom", version.ref = "koin-bom" }
@@ -38,3 +39,4 @@ koog-agents = { module = "ai.koog:koog-agents", version.ref = "koog" }
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 ktor = { id = "io.ktor.plugin", version.ref = "ktor" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

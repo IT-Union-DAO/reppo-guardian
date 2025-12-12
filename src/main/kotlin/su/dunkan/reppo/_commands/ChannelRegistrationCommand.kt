@@ -93,29 +93,7 @@ class ChannelRegistrationCommand(
 //            // Update settings
 //            val success = shadowCopyManager.updateShadowCopyChannelId(targetChannelId)
 
-//            if (success) {
-//                val channel = kord.getChannel(Snowflake(targetChannelId)) as? TextChannel
-//                val channelName = channel?.name ?: "unknown"
 //
-//                val response = if (currentChannelId != null) {
-//                    "✅ Shadow copy channel updated!\n" +
-//                            "**Previous channel:** <#$currentChannelId>\n" +
-//                            "**New channel:** <#$targetChannelId> ($channelName)\n" +
-//                            "Shadow copies will now be posted to the new channel."
-//                } else {
-//                    "✅ Shadow copy channel registered!\n" +
-//                            "**Channel:** <#$targetChannelId> ($channelName)\n" +
-//                            "Shadow copies will be posted to this channel."
-//                }
-//
-//                interaction.respondEphemeral { content = response }
-//                logger.info { "Shadow copy channel registered by ${interaction.user.username}: $targetChannelId" }
-//
-//            } else {
-//                interaction.respondEphemeral {
-//                    content = "❌ Failed to register channel. Please try again later."
-//                }
-//            }
 
         } catch (e: Exception) {
             logger.error(e) { "Error handling channel registration command: ${e.message}" }
