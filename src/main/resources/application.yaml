@@ -1,29 +1,29 @@
 ktor:
-    application:
-        modules:
-            - su.dunkan.ApplicationKt.module
-    deployment:
-        port: 8080
+  application:
+    modules:
+      - su.dunkan.reppo.ApplicationKt.module
+  deployment:
+    port: 8080
 
 # Discord Bot Configuration
 discord:
-    token: "${DISCORD_BOT_TOKEN}"
-    shadow_copy_channel_id: "${SHADOW_COPY_CHANNEL_ID}"
+  token: "${DISCORD_BOT_TOKEN:-}"
+  shadow_copy_channel_id: "${SHADOW_COPY_CHANNEL_ID:-}"
 
 # LLM Configuration (Legacy - kept for reference)
 llm:
-    provider: "openrouter"
-    model: "mistralai/mistral-nemo"
-    api_key: "${OPENROUTER_API_KEY}"
-    base_url: "https://openrouter.ai/api/v1"
+  provider: "openrouter"
+  model: "mistralai/mistral-nemo"
+  api_key: "${OPENROUTER_API_KEY:-}"
+  base_url: "https://openrouter.ai/api/v1"
 
 # Koog Configuration
 koog:
   openrouter:
-    apikey: ${OPENROUTER_API_KEY}
+    apikey: ${OPENROUTER_API_KEY:-}
     baseUrl: https://openrouter.ai
 
 # Logging Configuration
 logging:
-    dataset_path: "dataset"
-    log_level: "INFO"
+  dataset_path: "dataset"
+  log_level: "INFO"

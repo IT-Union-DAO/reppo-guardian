@@ -3,24 +3,24 @@
 ## Phase 1: Database Infrastructure Setup
 
 ### 1. Add Database Dependencies
-- [ ] Add Expose ORM dependency to build.gradle.kts
-- [ ] Add SQLite JDBC driver dependency to build.gradle.kts
-- [ ] Add Flyway migration dependency to build.gradle.kts
-- [ ] Verify Gradle build succeeds with new dependencies
+- [x] Add Expose ORM dependency to build.gradle.kts
+- [x] Add SQLite JDBC driver dependency to build.gradle.kts
+- [x] Add Flyway migration dependency to build.gradle.kts
+- [x] Verify Gradle build succeeds with new dependencies
 
 ### 2. Create Database Schema
-- [ ] Create DatabaseManager.kt with Expose configuration
-- [ ] Create SettingsTable.kt with key-value schema
-- [ ] Create ScamLogTable.kt with full spam log schema
-- [ ] Add proper indexes for performance optimization
-- [ ] Configure SQLite PRAGMA settings for performance
+- [x] Create DatabaseManager.kt with Expose configuration
+- [x] Create SettingsTable.kt with key-value schema
+- [x] Create ScamLogTable.kt with full spam log schema
+- [x] Add proper indexes for performance optimization
+- [x] Configure SQLite PRAGMA settings for performance
 
 ### 3. Implement Flyway Migrations
-- [ ] Create db/migration directory structure
-- [ ] Create V1__Create_settings_table.sql migration
-- [ ] Create V1__Create_scam_logs_table.sql migration
-- [ ] Configure Flyway in DatabaseManager initialization
-- [ ] Test migration execution on fresh database
+- [x] Create db/migration directory structure
+- [x] Create V1__Create_settings_table.sql migration
+- [x] Create V1__Create_scam_logs_table.sql migration
+- [x] Configure Flyway in DatabaseManager initialization
+- [x] Test migration execution on fresh database
 
 ### 4. Update Docker Configuration
 - [ ] Add SQLite service to docker-compose.yml
@@ -32,62 +32,62 @@
 ## Phase 2: Data Migration and Service Updates
 
 ### 5. Implement Database Manager Service
-- [ ] Create DatabaseManager with CRUD operations
-- [ ] Implement settings get/set operations
-- [ ] Implement scam log insert operations
-- [ ] Implement scam log query operations with filtering
-- [ ] Add transaction support for complex operations
+- [x] Create DatabaseManager with CRUD operations
+- [x] Implement settings get/set operations
+- [x] Implement scam log insert operations
+- [x] Implement scam log query operations with filtering
+- [x] Add transaction support for complex operations
 
 ### 6. Migrate SettingsManager
-- [ ] Update SettingsManager to use DatabaseManager
-- [ ] Implement JSON to database migration logic
-- [ ] Update all settings methods to use database
-- [ ] Maintain backward compatibility with existing API
-- [ ] Add backup creation for original JSON file
+- [x] Update SettingsManager to use DatabaseManager
+- [x] Implement JSON to database migration logic
+- [x] Update all settings methods to use database
+- [x] Maintain backward compatibility with existing API
+- [x] Add backup creation for original JSON file
 
 ### 7. Update JsonlLogger
-- [ ] Modify JsonlLogger to use DatabaseManager
-- [ ] Replace file writing with database insertion
-- [ ] Keep JSONL export capability for dump command
-- [ ] Update initialization to use database
-- [ ] Maintain existing logging interface
+- [x] Modify JsonlLogger to use DatabaseManager
+- [x] Replace file writing with database insertion
+- [x] Keep JSONL export capability for dump command
+- [x] Update initialization to use database
+- [x] Maintain existing logging interface
 
 ### 8. Create Data Migration Service
-- [ ] Implement DataMigrationService for JSON to DB migration
-- [ ] Add migration trigger in Application.kt startup
-- [ ] Handle migration errors gracefully
-- [ ] Add logging for migration process
-- [ ] Test migration with existing JSON settings
+- [x] Implement DataMigrationService for JSON to DB migration
+- [x] Add migration trigger in Application.kt startup
+- [x] Handle migration errors gracefully
+- [x] Add logging for migration process
+- [x] Test migration with existing JSON settings
 
 ## Phase 3: Discord Command Implementation
 
 ### 9. Create Dump Command
-- [ ] Create DumpScamDataCommand.kt class
-- [ ] Implement Discord slash command registration
-- [ ] Add command options (verdict, channel, days)
-- [ ] Implement moderator permission checking
-- [ ] Add command interaction handling
+- [x] Create DumpScamDataCommand.kt class
+- [x] Implement Discord slash command registration
+- [x] Add command options (verdict, channel, days)
+- [x] Add moderator permission checking
+- [x] Add command interaction handling
 
 ### 10. Implement JSONL Export
-- [ ] Add JSONL export method to JsonlLogger
-- [ ] Implement filtering logic for export
-- [ ] Create proper JSON Lines formatting
-- [ ] Handle large datasets with streaming
-- [ ] Add filename generation with timestamps
+- [x] Add JSONL export method to JsonlLogger
+- [x] Implement filtering logic for export
+- [x] Create proper JSON Lines formatting
+- [x] Handle large datasets with streaming
+- [x] Add filename generation with timestamps
 
 ### 11. Add File Attachment Support
-- [ ] Implement Discord file attachment in dump command
-- [ ] Add summary message generation
-- [ ] Handle file size limits and errors
-- [ ] Add ephemeral response for command feedback
-- [ ] Test file upload to Discord channels
+- [x] Implement Discord file attachment in dump command
+- [x] Add summary message generation
+- [x] Handle file size limits and errors
+- [x] Add ephemeral response for command feedback
+- [x] Test file upload to Discord channels
 
 ### 12. Update Application Integration
-- [ ] Initialize DatabaseManager in Application.kt
-- [ ] Run database migrations on startup
-- [ ] Update component initialization to use database
-- [ ] Register dump command in Discord bot
-- [ ] Add error handling for database failures
+- [x] Initialize DatabaseManager in Application.kt
+- [x] Run database migrations on startup
+- [x] Update component initialization to use database
+- [x] Register dump command in Discord bot
+- [x] Add error handling for database failures
 
 ## Phase 4: Cleanup and Finalization
 
