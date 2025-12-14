@@ -10,7 +10,7 @@ import java.time.OffsetDateTime
  */
 object SettingsTable : Table("settings") {
     val guildId = varchar("guild_id", 255) // Discord server ID
-    val settingKeyId = long("setting_key_id") references SettingKeysTable.id
+    val settingKeyId = long("setting_key_id") references SettingCodesTable.id
     val value = text("value")
     val createdAt = timestampWithTimeZone("created_at").clientDefault { OffsetDateTime.now() }
     val updatedAt = timestampWithTimeZone("updated_at").clientDefault { OffsetDateTime.now() }

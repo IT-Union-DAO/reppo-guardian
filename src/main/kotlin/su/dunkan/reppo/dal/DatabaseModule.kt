@@ -16,11 +16,11 @@ private val logger = KotlinLogging.logger {}
  */
 @Module
 @Configuration
-class DatabaseModule() {
+class DatabaseModule {
     /**
      * Connects to SQLite database and configures performance settings.
      */
-    @Single
+    @Single(createdAtStart = true)
     fun connect(): Database {
         // Ensure data directory exists
         val dataDir = java.io.File("data")
@@ -91,7 +91,7 @@ class DatabaseModule() {
     /**
      * Initializes database with migrations.
      */
-    @Single
+    @Single(createdAtStart = true)
     fun initializeDatabase(
         database: Database,
         migrationService: DatabaseMigrationService

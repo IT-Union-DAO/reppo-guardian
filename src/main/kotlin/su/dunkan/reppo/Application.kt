@@ -1,6 +1,5 @@
 package su.dunkan.reppo
 
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.application.*
 import io.ktor.server.netty.*
 import org.koin.core.annotation.ComponentScan
@@ -22,8 +21,6 @@ class AppModule
 @KoinApplication(modules = [AppModule::class])
 object KoinUserApplication
 
-private val logger = KotlinLogging.logger {}
-
 fun main(args: Array<String>) = EngineMain.main(args);
 
 fun Application.module() {
@@ -31,6 +28,7 @@ fun Application.module() {
         slf4jLogger()
         includes(KoinUserApplication.koinConfiguration())
     }
+
+
     configureSerialization()
-//    configureRouting()
 }

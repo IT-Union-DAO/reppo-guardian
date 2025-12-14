@@ -5,9 +5,8 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.migration.jdbc.MigrationUtils
 import su.dunkan._database.tables.ScamLogTable
+import su.dunkan._database.tables.SettingCodesTable
 import su.dunkan._database.tables.SettingsTable
-import su.dunkan._database.tables.SettingKeysTable
-import su.dunkan._database.tables.SettingTypesTable
 
 private val logger = KotlinLogging.logger {}
 
@@ -32,8 +31,7 @@ class DatabaseMigrationService(private val database: Database) {
                 MigrationUtils.statementsRequiredForDatabaseMigration(
                     ScamLogTable,
                     SettingsTable,
-                    SettingKeysTable,
-                    SettingTypesTable,
+                    SettingCodesTable,
                     withLogs = true
                 )
 
@@ -79,8 +77,7 @@ class DatabaseMigrationService(private val database: Database) {
                 val dropStatements = MigrationUtils.dropUnmappedColumnsStatements(
                     ScamLogTable,
                     SettingsTable,
-                    SettingKeysTable,
-                    SettingTypesTable,
+                    SettingCodesTable,
                     withLogs = false
                 )
 
