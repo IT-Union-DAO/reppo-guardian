@@ -6,6 +6,8 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.migration.jdbc.MigrationUtils
 import su.dunkan._database.tables.ScamLogTable
 import su.dunkan._database.tables.SettingsTable
+import su.dunkan._database.tables.SettingKeysTable
+import su.dunkan._database.tables.SettingTypesTable
 
 private val logger = KotlinLogging.logger {}
 
@@ -17,7 +19,7 @@ class DatabaseMigrationService(private val database: Database) {
 
     /**
      * Runs database migrations to align schema with Exposed table definitions.
-     * 
+     *
      * @param safeMode If true, filters out destructive operations (DROP COLUMN, DROP TABLE)
      *                 for SQLite compatibility. Recommended to keep enabled.
      */
@@ -26,16 +28,14 @@ class DatabaseMigrationService(private val database: Database) {
             logger.info { "Starting database migrations with Exposed MigrationUtils..." }
 
             // Get all required migration statements from MigrationUtils
-            val allStatements = try {
+            val allStatements =
                 MigrationUtils.statementsRequiredForDatabaseMigration(
                     ScamLogTable,
                     SettingsTable,
+                    SettingKeysTable,
+                    SettingTypesTable,
                     withLogs = true
                 )
-            } catch (e: Exception) {
-                logger.error(e) { "Failed to generate migration statements: ${e.message}" }
-                throw e
-            }
 
             // Filter statements based on safe mode
             val statementsToExecute = if (safeMode) {
@@ -79,6 +79,8 @@ class DatabaseMigrationService(private val database: Database) {
                 val dropStatements = MigrationUtils.dropUnmappedColumnsStatements(
                     ScamLogTable,
                     SettingsTable,
+                    SettingKeysTable,
+                    SettingTypesTable,
                     withLogs = false
                 )
 
@@ -102,7 +104,7 @@ class DatabaseMigrationService(private val database: Database) {
      * SQLite has limited ALTER TABLE support, particularly:
      * - Cannot drop columns directly
      * - Cannot perform complex ALTER TABLE operations
-     * 
+     *
      * This filter allows safe operations only:
      * - CREATE TABLE
      * - CREATE INDEX
@@ -112,19 +114,19 @@ class DatabaseMigrationService(private val database: Database) {
     private fun filterSafeStatements(statements: Collection<String>): List<String> {
         return statements.filter { statement ->
             val upperStatement = statement.uppercase()
-            
+
             // Allow CREATE operations (safe)
             if (upperStatement.startsWith("CREATE")) {
                 return@filter true
             }
-            
+
             // Allow safe ALTER TABLE operations
             if (upperStatement.startsWith("ALTER TABLE")) {
-                return@filter (upperStatement.contains("ADD COLUMN") || 
-                              upperStatement.contains("RENAME COLUMN") ||
-                              upperStatement.contains("RENAME TO"))
+                return@filter (upperStatement.contains("ADD COLUMN") ||
+                        upperStatement.contains("RENAME COLUMN") ||
+                        upperStatement.contains("RENAME TO"))
             }
-            
+
             // Block all other operations (DROP, DELETE, etc.)
             false
         }.also { filtered ->
