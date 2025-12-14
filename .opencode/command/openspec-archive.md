@@ -1,6 +1,6 @@
 ---
 agent: kotlin-developer
-model: openrouter/haiku
+model: deepseek/deepseek-chat
 description: Archive a deployed OpenSpec change and update specs.
 ---
 

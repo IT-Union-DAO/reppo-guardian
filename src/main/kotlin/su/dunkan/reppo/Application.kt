@@ -8,6 +8,7 @@ import org.koin.core.annotation.KoinApplication
 import org.koin.core.annotation.Module
 import org.koin.dsl.includes
 import org.koin.ksp.generated.koinConfiguration
+import org.koin.ktor.ext.getKoin
 import org.koin.ktor.plugin.Koin
 import org.koin.logger.slf4jLogger
 import su.dunkan.su.dunkan.reppo.configureSerialization
@@ -29,6 +30,11 @@ fun Application.module() {
         includes(KoinUserApplication.koinConfiguration())
     }
 
+    // Initialize Discord event processor through Koin dependency injection
+    // The DiscordEventProcessor is a @Single component that will be instantiated
+    // once during application startup and will manage the Discord bot lifecycle
+    val discordProcessor = getKoin().get<su.dunkan.reppo.discord.DiscordEventProcessor>()
+    discordProcessor.initialize(this)
 
     configureSerialization()
 }
