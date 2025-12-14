@@ -1,6 +1,6 @@
 ---
 agent: kotlin-developer
-model: openrouter/grok-fast
+model: openrouter/haiku
 description: Archive a deployed OpenSpec change and update specs.
 ---
 

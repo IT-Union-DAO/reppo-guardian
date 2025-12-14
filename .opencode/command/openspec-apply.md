@@ -1,6 +1,6 @@
 ---
 agent: kotlin-developer
-model: openrouter/grok-fast
+model: openrouter/haiku
 description: Implement an approved OpenSpec change and keep tasks in sync.
 ---
 

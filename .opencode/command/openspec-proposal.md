@@ -1,6 +1,6 @@
 ---
 agent: kotlin-developer
-model: openrouter/grok-fast
+model: openrouter/haiku
 description: Scaffold a new OpenSpec change and validate strictly.
 ---
 
