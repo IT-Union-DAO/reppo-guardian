@@ -2,7 +2,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.ktor)
     alias(libs.plugins.ksp)
-
+    kotlin("plugin.serialization") version "2.2.0"
 }
 
 group = "su.dunkan.reppo"
@@ -17,7 +17,7 @@ dependencies {
 
     implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.server.core)
-    implementation(libs.ktor.serialization.jackson)
+    implementation(libs.okhttp)
     implementation(libs.ktor.server.netty)
     implementation(libs.logback.classic)
     implementation(libs.ktor.server.config.yaml)
@@ -27,12 +27,7 @@ dependencies {
 
     // HTTP client for LLM API
     implementation(libs.ktor.client.core)
-    implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.client.logging)
-
-    // JSON processing
-    implementation(libs.jackson.databind)
-    implementation(libs.jackson.datatype.jsr310)
 
     // Logging
     implementation(libs.kotlin.logging)
@@ -47,7 +42,7 @@ dependencies {
     implementation("org.jetbrains.exposed:exposed-jdbc:1.0.0-rc-3")
     implementation("org.jetbrains.exposed:exposed-java-time:1.0.0-rc-3")
     implementation("org.xerial:sqlite-jdbc:3.45.1.0")
-    
+
     // Exposed migration dependencies
     implementation("org.jetbrains.exposed:exposed-migration-core:1.0.0-rc-3")
     implementation("org.jetbrains.exposed:exposed-migration-jdbc:1.0.0-rc-3")

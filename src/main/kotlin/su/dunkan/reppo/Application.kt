@@ -25,6 +25,8 @@ object KoinUserApplication
 fun main(args: Array<String>) = EngineMain.main(args);
 
 fun Application.module() {
+    configureSerialization()
+
     install(Koin) {
         slf4jLogger()
         includes(KoinUserApplication.koinConfiguration())
@@ -36,5 +38,4 @@ fun Application.module() {
     val discordProcessor = getKoin().get<su.dunkan.reppo.discord.DiscordEventProcessor>()
     discordProcessor.initialize(this)
 
-    configureSerialization()
 }
