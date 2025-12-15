@@ -1,17 +1,16 @@
 package su.dunkan.reppo
 
-import io.ktor.server.application.*
-import io.ktor.server.netty.*
 import org.koin.core.annotation.ComponentScan
 import org.koin.core.annotation.Configuration
 import org.koin.core.annotation.KoinApplication
 import org.koin.core.annotation.Module
+import org.koin.core.context.GlobalContext
 import org.koin.dsl.includes
+import org.koin.environmentProperties
+import org.koin.fileProperties
 import org.koin.ksp.generated.koinConfiguration
-import org.koin.ktor.ext.getKoin
-import org.koin.ktor.plugin.Koin
 import org.koin.logger.slf4jLogger
-import su.dunkan.su.dunkan.reppo.configureSerialization
+import org.koin.mp.KoinPlatform.getKoin
 
 
 @Module
@@ -22,20 +21,15 @@ class AppModule
 @KoinApplication(modules = [AppModule::class])
 object KoinUserApplication
 
-fun main(args: Array<String>) = EngineMain.main(args);
+suspend fun main(args: Array<String>) = runApp();
 
-fun Application.module() {
-    configureSerialization()
-
-    install(Koin) {
+suspend fun runApp() {
+    GlobalContext.startKoin {
         slf4jLogger()
+        environmentProperties()
+        fileProperties("/app.properties")
         includes(KoinUserApplication.koinConfiguration())
     }
-
-    // Initialize Discord event processor through Koin dependency injection
-    // The DiscordEventProcessor is a @Single component that will be instantiated
-    // once during application startup and will manage the Discord bot lifecycle
-    val discordProcessor = getKoin().get<su.dunkan.reppo.discord.DiscordEventProcessor>()
-    discordProcessor.initialize(this)
-
+    val discordProcessor = getKoin().get<su.dunkan.reppo.discord.DiscordClient>()
+    discordProcessor.initClient()
 }

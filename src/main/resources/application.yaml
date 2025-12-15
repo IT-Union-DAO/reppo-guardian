@@ -5,9 +5,8 @@ ktor:
   deployment:
     port: 8080
 
-# Discord Bot Configuration
-discord:
-  token: "${DISCORD_BOT_TOKEN:-}"
+  # Discord Bot Configuration
+
   shadow_copy_channel_id: "${SHADOW_COPY_CHANNEL_ID:-}"
 
 # LLM Configuration (Legacy - kept for reference)

@@ -9,7 +9,7 @@ group = "su.dunkan.reppo"
 version = "0.0.1"
 
 application {
-    mainClass = "io.ktor.server.netty.EngineMain"
+    mainClass = "su.dunkan.reppo.ApplicationKt"
 }
 
 dependencies {

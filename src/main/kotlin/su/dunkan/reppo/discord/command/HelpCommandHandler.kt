@@ -45,21 +45,16 @@ class HelpCommandHandler : SlashCommandHandler {
      * @param event The slash command event from Discord
      */
     override suspend fun handle(event: ChatInputCommandInteractionCreateEvent) {
-        try {
-            logger.debug { "Processing /help command" }
+        logger.debug { "Processing /help command" }
 
-            // Defer the response first (required by Discord within 3 seconds)
-            val response = event.interaction.deferPublicResponse()
-            
-            logger.debug { "Deferred response for /help command: ${response::class.simpleName}" }
-            logger.info { "Help command handler received slash command and deferred response" }
+        // Defer the response first (required by Discord within 3 seconds)
+        val response = event.interaction.deferPublicResponse()
 
-            // TODO: Complete response sending using the correct Kord API
-            // The response object should have a method to send the actual message content
-            // based on Kord 0.13.1 documentation
-        } catch (e: Exception) {
-            logger.error(e) { "Error handling /help command" }
-            // Silently ignore errors during error handling to prevent infinite loops
-        }
+        logger.debug { "Deferred response for /help command: ${response::class.simpleName}" }
+        logger.info { "Help command handler received slash command and deferred response" }
+
+        // TODO: Complete response sending using the correct Kord API
+        // The response object should have a method to send the actual message content
+        // based on Kord 0.13.1 documentation
     }
 }
