@@ -1,0 +1,108 @@
+package su.dunkan.reppo.discord.command
+
+import dev.kord.common.entity.Snowflake
+import dev.kord.core.Kord
+import dev.kord.rest.builder.interaction.string
+import dev.kord.rest.builder.interaction.subCommand
+import dev.kord.rest.builder.interaction.user
+import io.github.oshai.kotlinlogging.KotlinLogging
+import org.koin.core.annotation.Single
+
+private val logger = KotlinLogging.logger { }
+
+/**
+ * CommandRegistrar manages automatic registration of Discord slash commands via Kord API.
+ *
+ * Usage:
+ *   registrar.registerCommands(kord, guildId)
+ */
+@Single
+class CommandRegistrar {
+
+    /**
+     * Registers all slash commands for a specific guild.
+     *
+     * This method uses Kord's createGuildChatInputCommand API to register command definitions.
+     * Commands are registered guild-scoped (not globally) for faster development feedback.
+     *
+     * @param kord The Kord Discord client instance
+     * @param guildId The Discord guild ID where commands should be registered
+     */
+    suspend fun registerCommands(kord: Kord, guildId: Snowflake) {
+        logger.info { "Starting command registration for guild: $guildId" }
+
+        // Register /help command
+        registerHelpCommand(kord, guildId)
+        // Register /settings command with subcommands
+        registerSettingsCommand(kord, guildId)
+
+        logger.info { "Successfully registered all commands for guild: $guildId" }
+    }
+
+    /**
+     * Registers the /help command for a guild.
+     *
+     * Command: /help
+     * Description: Shows help and available commands
+     * Parameters: None
+     *
+     * @param kord The Kord Discord client
+     * @param guildId The target guild ID
+     */
+    private suspend fun registerHelpCommand(kord: Kord, guildId: Snowflake) {
+        logger.debug { "Registering /help command for guild: $guildId" }
+
+        kord.createGuildChatInputCommand(
+            guildId = guildId,
+            name = "help",
+            description = "Show help and available commands"
+        )
+
+        logger.info { "Registered /help command for guild: $guildId" }
+    }
+
+    /**
+     * Registers the /settings command with subcommands for a guild.
+     *
+     * Command: /settings
+     * Description: Configure bot settings
+     *
+     * Subcommands:
+     * - /settings moderator-set <@user> [publicKey] - Assign moderator for the guild
+     * - /settings openrouter-key-set <key> - Configure OpenRouter API key
+     *
+     * @param kord The Kord Discord client
+     * @param guildId The target guild ID
+     */
+    private suspend fun registerSettingsCommand(kord: Kord, guildId: Snowflake) {
+        logger.debug { "Registering /settings command for guild: $guildId" }
+
+        kord.createGuildChatInputCommand(
+            guildId = guildId,
+            name = "settings",
+            description = "Configure bot settings"
+        ) {
+            // Subcommand: /settings moderator-set
+            subCommand("moderator-set", "Set a Discord user as moderator") {
+                // Required: Discord user mention
+                user("user", "Discord user to set as moderator") {
+                    required = true
+                }
+                // Optional: Cryptographic public key for moderator verification
+                string("publickey", "Optional cryptographic public key for moderator verification") {
+                    required = false
+                }
+            }
+
+            // Subcommand: /settings openrouter-key-set
+            subCommand("openrouter-key-set", "Configure OpenRouter API key for LLM classification") {
+                // Required: API key
+                string("key", "OpenRouter API key (keep this secret!)") {
+                    required = true
+                }
+            }
+        }
+
+        logger.info { "Registered /settings command with subcommands for guild: $guildId" }
+    }
+}

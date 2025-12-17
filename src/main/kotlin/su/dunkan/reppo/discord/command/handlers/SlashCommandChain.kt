@@ -1,4 +1,4 @@
-package su.dunkan.reppo.discord.command
+package su.dunkan.reppo.discord.command.handlers
 
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
 import io.github.oshai.kotlinlogging.KotlinLogging

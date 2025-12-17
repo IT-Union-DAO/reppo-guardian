@@ -26,11 +26,23 @@ class ApplicationConfig {
         }
     }
 
+    /**
+     * Discord bot configuration properties loaded from application.yaml.
+     *
+     * Properties:
+     * - token: Discord bot token (from DISCORD_BOT_TOKEN environment variable or property)
+     * - initCommands: Whether to automatically register slash commands on GuildCreateEvent
+     *   (Default: false for safety; set to true to enable command registration)
+     */
     @Single
     class DiscordProperties : KoinComponent {
-        //        @Property("DISCORD_BOT_TOKEN") val token: String,
-        val token: String? = this.getKoin().getProperty("DISCORD_BOT_TOKEN");
-        var initCommands: Boolean? = this.getKoin().getProperty("discord.init-commands", "false").toBoolean()
+        // Discord bot token for authentication with Discord API
+        val token: String? = this.getKoin().getProperty("DISCORD_BOT_TOKEN")
+
+        // Whether to automatically initialize and register slash commands when bot joins a guild
+        // Set in application.yaml under: discord.init-commands: true
+        // Default: false (disabled for safety; must be explicitly enabled)
+        val initCommands: Boolean? = this.getKoin().getProperty("discord.init-commands", "false").toBoolean()
     }
 
 

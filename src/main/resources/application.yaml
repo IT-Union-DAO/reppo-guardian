@@ -5,9 +5,12 @@ ktor:
   deployment:
     port: 8080
 
-  # Discord Bot Configuration
+# Discord Bot Configuration
+discord:
+  init-commands: true  # Enable automatic slash command registration on guild join
 
-  shadow_copy_channel_id: "${SHADOW_COPY_CHANNEL_ID:-}"
+# Shadow Copy Configuration
+shadow_copy_channel_id: "${SHADOW_COPY_CHANNEL_ID:-}"
 
 # LLM Configuration (Legacy - kept for reference)
 llm:
