@@ -4,6 +4,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.migration.jdbc.MigrationUtils
+import su.dunkan._database.tables.ManagerTable
 import su.dunkan._database.tables.ScamLogTable
 import su.dunkan._database.tables.SettingCodesTable
 import su.dunkan._database.tables.SettingsTable
@@ -30,6 +31,7 @@ class DatabaseMigrationService(private val database: Database) {
             val allStatements =
                 MigrationUtils.statementsRequiredForDatabaseMigration(
                     ScamLogTable,
+                    ManagerTable,
                     SettingsTable,
                     SettingCodesTable,
                     withLogs = true

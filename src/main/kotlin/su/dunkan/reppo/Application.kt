@@ -8,7 +8,7 @@ import org.koin.core.context.GlobalContext
 import org.koin.dsl.includes
 import org.koin.environmentProperties
 import org.koin.fileProperties
-import org.koin.ksp.generated.koinConfiguration
+import org.koin.ksp.generated.*
 import org.koin.logger.slf4jLogger
 import org.koin.mp.KoinPlatform.getKoin
 

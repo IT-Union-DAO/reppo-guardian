@@ -1,6 +1,6 @@
 ---
 agent: kotlin-developer
-model: openrouter/sonnet
+model: openrouter/qwen-3
 description: Implement an approved OpenSpec change and keep tasks in sync.
 ---
 

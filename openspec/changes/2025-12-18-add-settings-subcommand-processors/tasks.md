@@ -2,13 +2,13 @@
 
 ## 1. Manager Repository Implementation
 
-- [ ] 1.1 Create `ManagerRepository` class
+- [x] 1.1 Create `ManagerRepository` class
   - Create file at `src/main/kotlin/su/dunkan/reppo/dal/ManagerRepository.kt`
   - Annotate with `@Single` for Koin dependency injection
   - Inject `Database` instance in constructor
   - Add KotlinLogging logger instance
 
-- [ ] 1.2 Implement `upsertManager()` method
+- [x] 1.2 Implement `upsertManager()` method
   - Signature: `fun upsertManager(guildId: String, userId: String, publicKey: String?)`
   - Wrap in `transaction(database) { }` block
   - Check if record exists with `ManagerTable.selectAll().where { ... }.singleOrNull()`
@@ -17,14 +17,14 @@
   - Log operation at DEBUG level after success
   - Handle null public key by storing empty string or NULL based on table schema
 
-- [ ] 1.3 Implement `deleteManager()` method
+- [x] 1.3 Implement `deleteManager()` method
   - Signature: `fun deleteManager(guildId: String, userId: String): Boolean`
   - Wrap in `transaction(database) { }` block
   - Use `ManagerTable.deleteWhere { }` with guild ID and user ID conditions
   - Return true if deletedCount > 0, false otherwise
   - Log deletion at DEBUG level if successful
 
-- [ ] 1.4 Implement `getManagers()` method
+- [x] 1.4 Implement `getManagers()` method
   - Signature: `fun getManagers(guildId: String): List<ManagerRecord>`
   - Define data class `ManagerRecord(val userId: String, val publicKey: String?)`
   - Wrap in `transaction(database) { }` block
@@ -32,7 +32,7 @@
   - Map results to list of `ManagerRecord` instances
   - Return empty list if no results
 
-- [ ] 1.5 Add comprehensive KDoc comments
+- [x] 1.5 Add comprehensive KDoc comments
   - Document class purpose and usage patterns
   - Document each method with parameters, return values, and exceptions
   - Add usage examples in comments
@@ -40,13 +40,13 @@
 
 ## 2. Subcommand Parameter Extraction
 
-- [ ] 2.1 Add subcommand name extraction helper
+- [x] 2.1 Add subcommand name extraction helper
   - Create `private fun getSubcommandName(event: ChatInputCommandInteractionCreateEvent): String?`
   - Extract from `event.interaction.command.options.firstOrNull()?.name`
   - Return null if no subcommand (shouldn't happen with proper registration)
   - Add defensive null check and log warning if null
 
-- [ ] 2.2 Add parameter extraction for moderator-set
+- [x] 2.2 Add parameter extraction for moderator-set
   - Create `private fun extractModeratorSetParams(event: ChatInputCommandInteractionCreateEvent): ModeratorSetParams?`
   - Define data class `private data class ModeratorSetParams(val userId: String, val publicKey: String?)`
   - Extract user option using Kord's typed getters
@@ -54,7 +54,7 @@
   - Return null and log error if required user parameter is missing
   - Handle missing optional public key gracefully
 
-- [ ] 2.3 Add parameter extraction for openrouter-key-set
+- [x] 2.3 Add parameter extraction for openrouter-key-set
   - Create `private fun extractOpenRouterKeySetParams(event: ChatInputCommandInteractionCreateEvent): String?`
   - Extract key parameter using Kord's string option getter
   - Return null and log error if key parameter is missing
@@ -62,12 +62,12 @@
 
 ## 3. Moderator Set Subcommand Processor
 
-- [ ] 3.1 Inject `ManagerRepository` into `SettingsCommandHandler`
+- [x] 3.1 Inject `ManagerRepository` into `SettingsCommandHandler`
   - Add constructor parameter: `private val managerRepository: ManagerRepository`
   - Koin will automatically inject the repository
   - Update class documentation to mention new dependency
 
-- [ ] 3.2 Implement `handleModeratorSet()` method
+- [x] 3.2 Implement `handleModeratorSet()` method
   - Signature: `private suspend fun handleModeratorSet(event: ChatInputCommandInteractionCreateEvent, response: EphemeralInteractionResponseBehavior)`
   - Extract guild ID from event
   - Call `extractModeratorSetParams(event)` to get user ID and public key
@@ -77,12 +77,12 @@
   - On success, respond with `"✅ Moderator set: <@$userId>"`
   - On failure, log error and respond with generic error message
 
-- [ ] 3.3 Add audit logging for moderator set
+- [x] 3.3 Add audit logging for moderator set
   - Log at INFO level after successful upsert: `"SETTINGS_CHANGE: type=moderator_set, guild=$guildId, moderator=$userId, changedBy=${event.interaction.user.id}, timestamp=${Instant.now()}"`
   - Do NOT log the public key value
   - Include error context in ERROR logs (but not sensitive data)
 
-- [ ] 3.4 Add error handling for edge cases
+- [x] 3.4 Add error handling for edge cases
   - Handle case where user mention is invalid (shouldn't happen via Discord UI)
   - Handle database constraint violations gracefully
   - Handle transaction timeouts with appropriate error messages
@@ -90,7 +90,7 @@
 
 ## 4. OpenRouter Key Set Subcommand Processor
 
-- [ ] 4.1 Implement `handleOpenRouterKeySet()` method
+- [x] 4.1 Implement `handleOpenRouterKeySet()` method
   - Signature: `private suspend fun handleOpenRouterKeySet(event: ChatInputCommandInteractionCreateEvent, response: EphemeralInteractionResponseBehavior)`
   - Extract guild ID from event
   - Call `extractOpenRouterKeySetParams(event)` to get API key
@@ -100,19 +100,19 @@
   - On success, respond with `"✅ OpenRouter API key configured"`
   - On failure, log error (WITHOUT key value) and respond with generic error
 
-- [ ] 4.2 Add audit logging for API key set
+- [x] 4.2 Add audit logging for API key set
   - Log at INFO level after success: `"SETTINGS_CHANGE: type=api_key_set, guild=$guildId, setting=OPENROUTER_API_KEY, changedBy=${event.interaction.user.id}, timestamp=${Instant.now()}"`
   - NEVER log the actual API key value (plaintext or encrypted)
   - Log encryption errors at ERROR level without exposing key
 
-- [ ] 4.3 Ensure API key is never echoed in responses
+- [x] 4.3 Ensure API key is never echoed in responses
   - Double-check response messages do not include any part of the key
   - Verify error messages don't leak key information
   - Test with various key formats to ensure no accidental logging
 
 ## 5. Subcommand Routing Logic
 
-- [ ] 5.1 Update `SettingsCommandHandler.handle()` method
+- [x] 5.1 Update `SettingsCommandHandler.handle()` method
   - Remove placeholder response code (lines 91-101)
   - After admin permission check, extract subcommand name
   - Add when expression to route based on subcommand name:
@@ -124,20 +124,20 @@
     }
     ```
 
-- [ ] 5.2 Implement `handleUnknownSubcommand()` method
+- [x] 5.2 Implement `handleUnknownSubcommand()` method
   - Signature: `private suspend fun handleUnknownSubcommand(event: ChatInputCommandInteractionCreateEvent, response: EphemeralInteractionResponseBehavior, subcommand: String?)`
   - Log WARNING: `"Unknown settings subcommand: $subcommand, userId=${event.interaction.user.id}"`
   - Respond with: `"❌ Unknown settings subcommand"`
   - This should never happen in production with proper command registration
 
-- [ ] 5.3 Remove placeholder help text
+- [x] 5.3 Remove placeholder help text
   - Delete the current placeholder response showing available subcommands
   - The command registration already handles autocomplete/discovery
   - Actual commands now execute instead of showing help
 
 ## 6. Testing and Validation
 
-- [ ] 6.1 Write unit tests for ManagerRepository
+- [x] 6.1 Write unit tests for ManagerRepository
   - Test upsertManager() insert case
   - Test upsertManager() update case  
   - Test deleteManager() with existing and non-existent records

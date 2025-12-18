@@ -1,6 +1,6 @@
 ---
 agent: kotlin-developer
-model: openrouter/sonnet
+model: openrouter/qwen-3
 description: Scaffold a new OpenSpec change and validate strictly.
 ---
 

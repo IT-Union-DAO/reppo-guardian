@@ -3,10 +3,17 @@ package su.dunkan.reppo.discord.command.handlers
 import dev.kord.common.entity.Permission
 import dev.kord.common.entity.Snowflake
 import dev.kord.core.behavior.interaction.response.respond
+import dev.kord.core.behavior.interaction.response.EphemeralInteractionResponseBehavior
+import dev.kord.core.behavior.interaction.response.DeferredEphemeralMessageInteractionResponseBehavior
+import dev.kord.core.entity.interaction.*
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
+import su.dunkan.reppo.dal.ManagerRepository
+import su.dunkan.reppo.dal.SettingKeys
+import su.dunkan.reppo.dal.SettingsRepository
 import java.time.Instant
+import kotlin.collections.firstOrNull
 
 private val logger = KotlinLogging.logger { }
 
@@ -28,7 +35,10 @@ private val logger = KotlinLogging.logger { }
  * This handler is a singleton component registered with Koin.
  */
 @Single
-class SettingsCommandHandler : SlashCommandHandler {
+class SettingsCommandHandler(
+    private val settingsRepository: SettingsRepository,
+    private val managerRepository: ManagerRepository
+) : SlashCommandHandler {
 
     /**
      * Determines if this handler can process the command.
@@ -87,29 +97,137 @@ class SettingsCommandHandler : SlashCommandHandler {
         val timestamp = Instant.now()
         logger.info { "SETTINGS_COMMAND: user=${event.interaction.user.id}, guild=$guildId, timestamp=$timestamp" }
 
-        // Send response acknowledging the command
-        response.respond {
-            content = """
-                ⚙️ **Settings Command Received**
-                
-                Available subcommands:
-                • `/settings moderator-set <@user> [publicKey]` - Set moderator for the guild
-                • `/settings openrouter-key-set <key>` - Configure OpenRouter API key
-                
-                _Note: This is a placeholder implementation. Full subcommand handling is being implemented._
-            """.trimIndent()
+        // Route to appropriate subcommand handler
+        when (val subcommand = getSubcommandName(event)) {
+            "moderator-set" -> handleModeratorSet(event, response)
+            "openrouter-key-set" -> handleOpenRouterKeySet(event, response)
+            else -> handleUnknownSubcommand(event, response, subcommand)
         }
 
-        logger.debug { "Settings command response sent" }
+        logger.debug { "Settings command processing completed" }
     }
 
     /**
-     * Checks if the user executing the command has Administrator permission in the guild.
+     * Handles the moderator-set subcommand.
      *
-     * @param event The command interaction event
-     * @param guildId The Discord guild ID as Snowflake
-     * @return true if the user has Administrator permission, false otherwise
+     * Sets a Discord user as a moderator for the guild with an optional public key.
+     *
+     * @param event The slash command interaction event
+     * @param response The ephemeral response behavior for sending replies
      */
+    private suspend fun handleModeratorSet(event: ChatInputCommandInteractionCreateEvent, response: DeferredEphemeralMessageInteractionResponseBehavior) {
+        val guildId = event.interaction.data.guildId.value?.toString()
+        if (guildId == null) {
+            logger.error { "Missing guild ID in moderator-set command" }
+            response.respond {
+                content = "❌ Failed to set moderator: Guild context missing"
+            }
+            return
+        }
+
+        val params = extractModeratorSetParams(event)
+        if (params == null) {
+            response.respond {
+                content = "❌ Failed to set moderator: Invalid parameters"
+            }
+            return
+        }
+
+        try {
+            managerRepository.upsertManager(guildId, params.userId, params.publicKey)
+            
+            // Log the successful operation (without sensitive data)
+            logger.info { 
+                "SETTINGS_CHANGE: type=moderator_set, guild=$guildId, moderator=${params.userId}, " +
+                "changedBy=${event.interaction.user.id}, timestamp=${Instant.now()}" 
+            }
+
+            response.respond {
+                content = "✅ Moderator set: <@${params.userId}>"
+            }
+        } catch (e: Exception) {
+            logger.error(e) { "Failed to set moderator for guild=$guildId, user=${params.userId}" }
+            response.respond {
+                content = "❌ Failed to set moderator. Please try again."
+            }
+        }
+    }
+
+    /**
+     * Handles the openrouter-key-set subcommand.
+     *
+     * Configures the OpenRouter API key for LLM classification.
+     * The key is automatically encrypted before storage.
+     *
+     * @param event The slash command interaction event
+     * @param response The ephemeral response behavior for sending replies
+     */
+    private suspend fun handleOpenRouterKeySet(event: ChatInputCommandInteractionCreateEvent, response: DeferredEphemeralMessageInteractionResponseBehavior) {
+        val guildId = event.interaction.data.guildId.value?.toString()
+        if (guildId == null) {
+            logger.error { "Missing guild ID in openrouter-key-set command" }
+            response.respond {
+                content = "❌ Failed to configure API key: Guild context missing"
+            }
+            return
+        }
+
+        val apiKey = extractOpenRouterKeySetParams(event)
+        if (apiKey == null) {
+            response.respond {
+                content = "❌ Failed to configure API key: Invalid parameters"
+            }
+            return
+        }
+
+        try {
+            settingsRepository.upsertSetting(guildId, SettingKeys.OPENROUTER_API_KEY, apiKey)
+            
+            // Log the successful operation (without the actual key)
+            logger.info { 
+                "SETTINGS_CHANGE: type=api_key_set, guild=$guildId, setting=OPENROUTER_API_KEY, " +
+                "changedBy=${event.interaction.user.id}, timestamp=${Instant.now()}" 
+            }
+
+            response.respond {
+                content = "✅ OpenRouter API key configured"
+            }
+        } catch (e: Exception) {
+            logger.error(e) { "Failed to configure API key for guild=$guildId" }
+            response.respond {
+                content = "❌ Failed to configure API key. Please try again."
+            }
+        }
+    }
+
+    /**
+     * Handles unknown subcommands.
+     *
+     * This should never happen with proper command registration, but provides
+     * a fallback for unexpected cases.
+     *
+     * @param event The slash command interaction event
+     * @param response The ephemeral response behavior for sending replies
+     * @param subcommand The unknown subcommand name
+     */
+    private suspend fun handleUnknownSubcommand(
+        event: ChatInputCommandInteractionCreateEvent, 
+        response: DeferredEphemeralMessageInteractionResponseBehavior,
+        subcommand: String?
+    ) {
+        logger.warn { "Unknown settings subcommand: $subcommand, userId=${event.interaction.user.id}" }
+        response.respond {
+            content = "❌ Unknown settings subcommand"
+        }
+    }
+
+    /**
+      * Checks if the user executing the command has Administrator permission in the guild.
+      *
+      * @param event The command interaction event
+      * @param guildId The Discord guild ID as Snowflake
+      * @return true if the user has Administrator permission, false otherwise
+      */
     private suspend fun isGuildAdmin(event: ChatInputCommandInteractionCreateEvent, guildId: Snowflake): Boolean {
         return try {
             // Get the member object from the guild
@@ -121,6 +239,104 @@ class SettingsCommandHandler : SlashCommandHandler {
         } catch (e: Exception) {
             logger.error(e) { "Failed to check permissions for user=${event.interaction.user.id}, guild=$guildId" }
             false // Fail closed - deny access on error
+        }
+    }
+
+    /**
+     * Extracts the subcommand name from the Discord interaction.
+     *
+     * @param event The slash command interaction event
+     * @return The subcommand name, or null if no subcommand is present
+     */
+    private fun getSubcommandName(event: ChatInputCommandInteractionCreateEvent): String? {
+        // Check if the command is a SubCommand instance
+        val command = event.interaction.command
+        if (command is dev.kord.core.entity.interaction.SubCommand) {
+            return command.name
+        }
+        
+        logger.warn { "Command is not a SubCommand: ${command::class.simpleName}" }
+        return null
+    }
+
+    /**
+     * Data class representing parameters for the moderator-set subcommand.
+     *
+     * @property userId The Discord user ID of the moderator to set
+     * @property publicKey The optional cryptographic public key for the moderator
+     */
+    private data class ModeratorSetParams(
+        val userId: String,
+        val publicKey: String?
+    )
+
+    /**
+     * Extracts parameters for the moderator-set subcommand from the Discord interaction.
+     *
+     * Expected parameters:
+     * - user (required): The Discord user to assign as moderator
+     * - public-key (optional): Cryptographic public key for the moderator
+     *
+     * @param event The slash command interaction event
+     * @return ModeratorSetParams if extraction succeeds, null if required parameters are missing
+     */
+    private fun extractModeratorSetParams(event: ChatInputCommandInteractionCreateEvent): ModeratorSetParams? {
+        try {
+            // Check if the command is a SubCommand instance
+            val command = event.interaction.command
+            if (command !is dev.kord.core.entity.interaction.SubCommand) {
+                logger.error { "Command is not a SubCommand for moderator-set" }
+                return null
+            }
+
+            // Extract user parameter (required) - should be in users map
+            val userEntry = command.users.entries.firstOrNull()
+            if (userEntry == null) {
+                logger.error { "Missing required 'user' parameter for moderator-set" }
+                return null
+            }
+            val userId = userEntry.value.id.toString()
+
+            // Extract public-key parameter (optional) - should be in strings map
+            val publicKey = command.strings["publickey"] // Note: registered as "publickey" in command registrar
+
+            return ModeratorSetParams(userId, publicKey)
+        } catch (e: Exception) {
+            logger.error(e) { "Failed to extract moderator-set parameters" }
+            return null
+        }
+    }
+
+    /**
+     * Extracts the API key parameter for the openrouter-key-set subcommand.
+     *
+     * Expected parameters:
+     * - key (required): The OpenRouter API key (never trimmed or modified)
+     *
+     * @param event The slash command interaction event
+     * @return The API key string if extraction succeeds, null if parameter is missing
+     */
+    private fun extractOpenRouterKeySetParams(event: ChatInputCommandInteractionCreateEvent): String? {
+        try {
+            // Check if the command is a SubCommand instance
+            val command = event.interaction.command
+            if (command !is dev.kord.core.entity.interaction.SubCommand) {
+                logger.error { "Command is not a SubCommand for openrouter-key-set" }
+                return null
+            }
+
+            // Extract key parameter (required) - should be in strings map
+            val key = command.strings["key"]
+            if (key == null) {
+                logger.error { "Missing required 'key' parameter for openrouter-key-set" }
+                return null
+            }
+
+            // Return key as-is without modification
+            return key
+        } catch (e: Exception) {
+            logger.error(e) { "Failed to extract openrouter-key-set parameters" }
+            return null
         }
     }
 }
