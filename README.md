@@ -19,6 +19,20 @@ This document defines all mandatory behavior, data structures, workflows, and ar
 
 This is the single source of truth for all agents.
 
+## Available Commands
+
+### Public Commands
+- **`/help`** - Show welcome message, available commands, and current settings
+  - Displays configured AI model (default: `xiaomi/mimo-v2-flash:free`)
+  - Shows masked API key with first 3 characters visible
+  - Available to all users
+
+### Admin Commands (Administrator permission required)
+- **`/settings moderator-set <@user> [publicKey]`** - Assign a Discord user as moderator
+- **`/settings openrouter-key-set <key>`** - Configure OpenRouter API key for LLM classification
+
+Note: Admin commands are hidden from autocomplete for non-admin users.
+
 
 # 2. High-Level Architecture
 
@@ -229,6 +243,26 @@ NEVER store raw Discord user IDs.
 ONLY store SHA256 hashes.
 
 Shadow messages must remain private for users in main channels, they should be available only for moderators.
+
+## 10.3 Security - Encrypted Settings
+
+Sensitive settings (API keys, tokens) are encrypted at rest using AES-256-GCM.
+
+**Setup encryption key:**
+```bash
+# Generate a secure 256-bit encryption key
+openssl rand -base64 32
+
+# Add to .env file
+SETTINGS_ENCRYPTION_KEY=<generated-key-here>
+```
+
+**Security notes:**
+- The encryption key is loaded from the `SETTINGS_ENCRYPTION_KEY` environment variable
+- API keys are automatically encrypted when stored and decrypted when retrieved
+- Each encrypted value uses a random initialization vector (IV)
+- In production, use secrets management (Docker secrets, Kubernetes secrets, etc.)
+- Key rotation requires manual re-encryption of existing values
 
 ## 10.3 References
 

@@ -14,7 +14,7 @@ import org.koin.mp.KoinPlatform.getKoin
 
 
 @Module
-@ComponentScan("su.dunkan.reppo**")
+@ComponentScan("su.dunkan.**")
 @Configuration
 class AppModule
 

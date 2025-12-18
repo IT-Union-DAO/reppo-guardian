@@ -1,5 +1,7 @@
 package su.dunkan.reppo.discord.command
 
+import dev.kord.common.entity.Permission
+import dev.kord.common.entity.Permissions
 import dev.kord.common.entity.Snowflake
 import dev.kord.core.Kord
 import dev.kord.rest.builder.interaction.string
@@ -65,23 +67,29 @@ class CommandRegistrar {
      * Registers the /settings command with subcommands for a guild.
      *
      * Command: /settings
-     * Description: Configure bot settings
+     * Description: Configure bot settings (Admin only)
      *
      * Subcommands:
      * - /settings moderator-set <@user> [publicKey] - Assign moderator for the guild
      * - /settings openrouter-key-set <key> - Configure OpenRouter API key
      *
+     * **Permission Requirements:**
+     * - Requires Administrator permission
+     * - Command is hidden from non-admin users in autocomplete
+     *
      * @param kord The Kord Discord client
      * @param guildId The target guild ID
      */
     private suspend fun registerSettingsCommand(kord: Kord, guildId: Snowflake) {
-        logger.debug { "Registering /settings command for guild: $guildId" }
+        logger.debug { "Registering /settings command with admin permissions for guild: $guildId" }
 
         kord.createGuildChatInputCommand(
             guildId = guildId,
             name = "settings",
-            description = "Configure bot settings"
+            description = "Configure bot settings (Admin only)"
         ) {
+            // Restrict to administrators only - hides from autocomplete for non-admins
+            defaultMemberPermissions = Permissions(Permission.Administrator)
             // Subcommand: /settings moderator-set
             subCommand("moderator-set", "Set a Discord user as moderator") {
                 // Required: Discord user mention

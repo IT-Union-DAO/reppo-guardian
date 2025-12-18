@@ -4,6 +4,9 @@ import dev.kord.core.behavior.interaction.response.respond
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
+import su.dunkan.reppo.dal.SettingKeys
+import su.dunkan.reppo.dal.SettingsRepository
+import kotlin.math.max
 
 private val logger = KotlinLogging.logger { }
 
@@ -13,6 +16,11 @@ private val logger = KotlinLogging.logger { }
  * This handler sends a welcome message and brief command instructions as an ephemeral response
  * visible only to the command caller. The response is sent within Discord's 3-second requirement.
  *
+ * Enhanced features:
+ * - Displays configured AI model (default: xiaomi/mimo-v2-flash:free)
+ * - Shows masked API key with first 3 characters visible
+ * - Gracefully handles missing settings with defaults
+ *
  * This handler is a good template for creating new command handlers. To add a new command:
  * 1. Create a new class extending SlashCommandHandler
  * 2. Override canHandle() to match your command name
@@ -21,7 +29,9 @@ private val logger = KotlinLogging.logger { }
  * 5. The SlashCommandChain will automatically discover and include it
  */
 @Single
-class HelpCommandHandler : SlashCommandHandler {
+class HelpCommandHandler(
+    private val settingsRepository: SettingsRepository
+) : SlashCommandHandler {
     /**
      * Recognizes the `/help` command.
      *
@@ -38,6 +48,8 @@ class HelpCommandHandler : SlashCommandHandler {
      * The response is sent as an ephemeral message (visible only to the caller), including:
      * - Welcome message with bot name and purpose
      * - Brief command usage instructions
+     * - Current AI model setting (with default fallback)
+     * - Masked API key (showing first 3 characters)
      *
      * @param event The slash command event from Discord
      */
@@ -52,6 +64,17 @@ class HelpCommandHandler : SlashCommandHandler {
         // Log help command execution
         logger.info { "Help command executed by user: ${event.interaction.user.id}" }
 
+        // Retrieve guild ID (null if used in DM)
+        val guildId = event.interaction.data.guildId.value?.toString()
+
+        // Retrieve settings with defaults and error handling
+        val (aiModel, maskedApiKey) = try {
+            retrieveSettings(guildId)
+        } catch (e: Exception) {
+            logger.error(e) { "Failed to retrieve settings for guild=$guildId: ${e.message}" }
+            Pair("xiaomi/mimo-v2-flash:free (default)", "(not configured)")
+        }
+
         // Build and send welcome message with bot purpose and command instructions
         response.respond {
             content = """
@@ -59,15 +82,61 @@ class HelpCommandHandler : SlashCommandHandler {
                 
                 An intelligent Discord anti-scam bot that detects and removes scam messages while preserving them for moderator review.
                 
+                **Current Settings:**
+                • AI Model: $aiModel
+                • API Key: $maskedApiKey
+                
                 **Available Commands:**
                 • `/help` - Show this welcome message and command instructions
-                • `/settings moderator-set <@user> [publicKey]` - Set moderator for the guild
-                • `/settings openrouter-key-set <key>` - Configure OpenRouter API key
+                • `/settings moderator-set <@user> [publicKey]` - Set moderator for the guild (Admin only)
+                • `/settings openrouter-key-set <key>` - Configure OpenRouter API key (Admin only)
                 
                 **For more information**, contact your server administrators.
             """.trimIndent()
         }
 
         logger.debug { "Help command response sent" }
+    }
+
+    /**
+     * Retrieves AI model and masked API key settings for the guild.
+     *
+     * @param guildId The Discord guild ID (null for DMs)
+     * @return Pair of (aiModel, maskedApiKey)
+     */
+    private fun retrieveSettings(guildId: String?): Pair<String, String> {
+        if (guildId == null) {
+            // DM context - use defaults
+            return Pair("xiaomi/mimo-v2-flash:free (default)", "(not configured)")
+        }
+
+        // Retrieve AI model (with default fallback)
+        val aiModel = settingsRepository.getSetting(guildId, SettingKeys.AI_MODEL)
+            ?.let { "$it" } // Use configured value
+            ?: "xiaomi/mimo-v2-flash:free (default)" // Use default
+
+        // Retrieve and mask API key
+        val maskedApiKey = settingsRepository.getSetting(guildId, SettingKeys.OPENROUTER_API_KEY)
+            ?.let { maskApiKey(it) }
+            ?: "(not configured)"
+
+        return Pair(aiModel, maskedApiKey)
+    }
+
+    /**
+     * Masks an API key showing only the first 3 characters.
+     *
+     * Example: "sk_or_abc123xyz" -> "sk_***********"
+     *
+     * @param key The API key to mask
+     * @return Masked API key string
+     */
+    private fun maskApiKey(key: String): String {
+        if (key.length <= 3) {
+            return "***"
+        }
+        val visiblePart = key.take(3)
+        val maskedLength = max(0, key.length - 3)
+        return visiblePart + "*".repeat(maskedLength)
     }
 }
