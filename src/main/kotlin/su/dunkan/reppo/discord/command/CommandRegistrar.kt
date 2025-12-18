@@ -109,6 +109,14 @@ class CommandRegistrar {
                     required = true
                 }
             }
+
+            // Subcommand: /settings shadow-channel-set
+            subCommand("shadow-channel-set", "Configure shadow copy channel for removed messages") {
+                // Required: channel ID
+                string("channelid", "Discord channel ID for shadow copies") {
+                    required = true
+                }
+            }
         }
 
         logger.info { "Registered /settings command with subcommands for guild: $guildId" }

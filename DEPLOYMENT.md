@@ -126,6 +126,13 @@ logging:
 - Use GitHub Secrets for CI/CD
 - Rotate API keys regularly
 
+### Settings Encryption
+- Sensitive settings (API keys, tokens) are automatically encrypted at rest using AES-256-GCM
+- The encryption key is loaded from the `SETTINGS_ENCRYPTION_KEY` environment variable
+- Each encrypted value uses a random initialization vector (IV) for enhanced security
+- In production, use secrets management (Docker secrets, Kubernetes secrets, etc.)
+- Key rotation requires manual re-encryption of existing values
+
 ### Network Security
 - Bot runs in Docker container
 - Only necessary ports exposed

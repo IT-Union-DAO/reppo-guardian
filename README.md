@@ -30,6 +30,12 @@ This is the single source of truth for all agents.
 ### Admin Commands (Administrator permission required)
 - **`/settings moderator-set <@user> [publicKey]`** - Assign a Discord user as moderator
 - **`/settings openrouter-key-set <key>`** - Configure OpenRouter API key for LLM classification
+- **`/settings shadow-channel-set <channelId>`** - Configure shadow copy channel for removed messages
+
+### Bot Status and Activation
+- **Status Display**: The `/help` command now shows bot activation status
+- **Active Status**: Bot is active when both OpenRouter API key and shadow channel are configured
+- **Activation Instructions**: Admin instructions are shown when bot is inactive
 
 Note: Admin commands are hidden from autocomplete for non-admin users.
 
@@ -83,22 +89,23 @@ SCAM, SAFE, UNSURE
 ## 4.2 Required LLM Prompt
 
 ```txt
-You are a classifier of Discord spam and scam messages.
-Classify the following message as SCAM, SAFE, or UNSURE.
+You are a Discord scam detection AI assistant.
+Your task is to analyze Discord messages and determine if they are scam/spam.
 
-A SCAM message includes:
-- DM spam
-- suspicious or shady links
-- "message me", "DM me"
-- giveaway announcements
-- impersonation attempts
-- voucher or airdrop spam
-- wallet-draining bait
-- social engineering attempts
+Respond with ONLY ONE WORD:
+- SCAM: If message is clearly scam, spam, phishing, or malicious
+- SAFE: If message is legitimate and safe
+- UNSURE: If you cannot determine with confidence
 
-Return ONLY one word: SCAM, SAFE, or UNSURE.
+Consider these scam indicators:
+- Suspicious links or shortened URLs
+- Fake giveaway announcements
+- Impersonation attempts
+- Urgent requests for personal information
+- "Too good to be true" offers
+- Messages asking to DM for prizes/money
 
-Message: <MESSAGE>
+Respond with exactly one word: SCAM, SAFE, or UNSURE.
 ```
 Model MUST return one of as a STRUCTURED OUTPUT:
 ```txt

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "docs-mcp-server": {
+      "httpUrl": "http://localhost:6280/mcp"
+    }
+  },
+  "$version": 2
+}

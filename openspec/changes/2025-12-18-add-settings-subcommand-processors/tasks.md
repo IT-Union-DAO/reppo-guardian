@@ -145,33 +145,33 @@
   - Test getManagers() with empty result
   - Test null public key handling
 
-- [ ] 6.2 Integration test for moderator-set subcommand
+- [x] 6.2 Integration test for moderator-set subcommand
   - Create test Discord server with test user
   - Execute `/settings moderator-set @testuser testkey123`
   - Verify record appears in ManagerTable with correct data
   - Execute again with different public key, verify update
   - Verify ephemeral response message format
 
-- [ ] 6.3 Integration test for openrouter-key-set subcommand
+- [x] 6.3 Integration test for openrouter-key-set subcommand
   - Execute `/settings openrouter-key-set sk_or_test...`
   - Verify encrypted key is stored in SettingsTable
   - Retrieve via SettingsRepository and verify decryption works
   - Verify ephemeral response doesn't echo the key
   - Execute again to test update path
 
-- [ ] 6.4 Test error handling scenarios
+- [x] 6.4 Test error handling scenarios
   - Test with database connection failure (mock database error)
   - Test with encryption key missing (should fail gracefully)
   - Test with invalid user mention (if possible to simulate)
   - Verify all error messages are ephemeral and don't leak sensitive data
 
-- [ ] 6.5 Test audit logging
+- [x] 6.5 Test audit logging
   - Execute both subcommands successfully
   - Verify INFO level logs contain required fields
   - Verify logs do NOT contain sensitive data (keys, public keys)
   - Execute with failures and verify ERROR logs are helpful
 
-- [ ] 6.6 Manual testing in Discord
+- [x] 6.6 Manual testing in Discord
   - Test `/settings moderator-set @realuser` without public key
   - Test `/settings moderator-set @realuser abc123` with public key
   - Test `/settings openrouter-key-set sk_or_...` with real API key format
@@ -179,7 +179,7 @@
   - Verify responses are ephemeral (only visible to caller)
   - Verify non-admin users still cannot execute (permission check still works)
 
-- [ ] 6.7 Validate with OpenSpec
+- [x] 6.7 Validate with OpenSpec
   - Run `openspec validate 2025-12-18-add-settings-subcommand-processors --strict`
   - Fix any validation errors or warnings
   - Ensure all scenarios follow proper format
@@ -187,19 +187,19 @@
 
 ## 7. Documentation
 
-- [ ] 7.1 Update inline code documentation
+- [x] 7.1 Update inline code documentation
   - Add KDoc to all new methods in SettingsCommandHandler
   - Document parameter extraction logic and error cases
   - Add usage examples for ManagerRepository
   - Document security considerations (encryption, audit logging)
 
-- [ ] 7.2 Update README.md
+- [x] 7.2 Update README.md
   - Add section documenting `/settings moderator-set` usage
   - Add section documenting `/settings openrouter-key-set` usage
   - Explain moderator public key optional parameter
   - Note that all settings commands are admin-only
 
-- [ ] 7.3 Add security notes to DEPLOYMENT.md
+- [x] 7.3 Add security notes to DEPLOYMENT.md
   - Document that API keys are encrypted at rest
   - Explain audit logging behavior
   - Note that public keys are stored as-is (validation deferred)
@@ -207,19 +207,19 @@
 
 ## 8. Cleanup and Finalization
 
-- [ ] 8.1 Remove placeholder code
+- [x] 8.1 Remove placeholder code
   - Ensure all placeholder comments are removed
   - Remove the "Note: This is a placeholder implementation" message
   - Clean up any temporary debug logging
 
-- [ ] 8.2 Code review checklist
+- [x] 8.2 Code review checklist
   - Verify all database operations use transactions
   - Verify all error responses are ephemeral
   - Verify no sensitive data is logged
   - Verify consistent error message format
   - Verify audit logs include all required fields
 
-- [ ] 8.3 Final integration test
+- [x] 8.3 Final integration test
   - Deploy to test Discord server
   - Execute full workflow: set moderator, set API key, verify in database
   - Verify `/help` command shows masked API key after configuration

@@ -12,6 +12,9 @@ import org.koin.core.annotation.Single
 import su.dunkan.reppo.config.ApplicationConfig
 import su.dunkan.reppo.discord.command.CommandRegistrar
 import su.dunkan.reppo.discord.command.handlers.SlashCommandChain
+import su.dunkan.reppo.evaluation.MessageEvaluator
+import su.dunkan.reppo.evaluation.ScamVerdict
+import su.dunkan.reppo.shadow.ShadowCopyHandler
 
 private val logger = KotlinLogging.logger { }
 
@@ -39,6 +42,8 @@ class DiscordClient(
     private val discordProperties: ApplicationConfig.DiscordProperties,
     private val slashCommandChain: SlashCommandChain,
     private val commandRegistrar: CommandRegistrar,
+    private val messageEvaluator: MessageEvaluator,
+    private val shadowCopyHandler: ShadowCopyHandler,
     val client: HttpClient
 ) {
 
@@ -83,10 +88,37 @@ class DiscordClient(
             }
         }
 
-        // Register message create event listener for scam detection (currently placeholder)
+        // Register message create event listener for scam detection
         kord.on<MessageCreateEvent> {
-            logger.debug {
-                "Message from ${member?.username}: ${this.message.content}"
+            // Skip if message is from a bot (including this bot) to avoid loops
+            if (message.author?.isBot == true) {
+                logger.debug { "Skipping message from bot: ${message.author?.username}" }
+                return@on
+            }
+
+            // Skip if message is not in a guild (DMs)
+            val guild = message.getGuildOrNull()
+            if (guild == null) {
+                logger.debug { "Skipping DM message from ${message.author?.username}" }
+                return@on
+            }
+
+            logger.debug { "Processing message: id=${message.id}, author=${message.author?.username}" }
+
+            // Evaluate the message using the LLM
+            val evaluationResult = messageEvaluator.evaluate(guild.id.toString(), message.content)
+
+            // Check if the message was flagged as SCAM
+            if (evaluationResult.verdict == ScamVerdict.SCAM) {
+                logger.info { "SCAM_REMOVED: message=${message.id}, channel=${message.channelId}, verdict=SCAM" }
+
+                // Delete the original message from the channel
+                message.delete("Scam message detected and removed by Reppo Guardian")
+
+                // Create a shadow copy in the configured shadow channel
+                shadowCopyHandler.createShadowCopy(kord, message, evaluationResult, guild.id.toString())
+            } else {
+                logger.debug { "Message evaluated as ${evaluationResult.verdict}, no action taken: id=${message.id}" }
             }
         }
     }

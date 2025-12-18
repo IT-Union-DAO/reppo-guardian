@@ -7,6 +7,7 @@ import org.koin.core.annotation.Configuration
 import org.koin.core.annotation.Module
 import org.koin.core.annotation.Single
 import su.dunkan._database.DatabaseMigrationService
+import su.dunkan._database.tables.SettingCodesTable
 
 private val logger = KotlinLogging.logger {}
 
@@ -99,10 +100,59 @@ class DatabaseModule {
         logger.info { "Initializing database with Exposed migrations..." }
         try {
             migrationService.runMigrations(safeMode = true)
+
+            // Initialize SettingCodesTable with required entries
+            initializeSettingCodesTable(database)
+
             logger.info { "Database initialization completed successfully" }
         } catch (e: Exception) {
             logger.error(e) { "Database initialization failed: ${e.message}" }
             throw e
+        }
+    }
+
+    /**
+     * Initializes the SettingCodesTable with required setting entries if they don't exist.
+     * This ensures the required settings are available in the setting dictionary.
+     */
+    private fun initializeSettingCodesTable(database: Database) {
+        transaction(database) {
+            logger.info { "Initializing SettingCodesTable entries..." }
+
+            // Insert AI_MODEL setting (key = 1)
+            if (SettingCodesTable.select { SettingCodesTable.key eq 1L }.empty()) {
+                SettingCodesTable.insert {
+                    it[key] = 1L
+                    it[description] = "The AI model used for scam classification (e.g., xiaomi/mimo-v2-flash:free, gpt-4-turbo, claude-3-opus)"
+                }
+                logger.info { "Inserted AI_MODEL setting entry (key=1)" }
+            } else {
+                logger.debug { "AI_MODEL setting entry (key=1) already exists" }
+            }
+
+            // Insert OPENROUTER_API_KEY setting (key = 2)
+            if (SettingCodesTable.select { SettingCodesTable.key eq 2L }.empty()) {
+                SettingCodesTable.insert {
+                    it[key] = 2L
+                    it[description] = "The OpenRouter API key for LLM classification (encrypted at rest)"
+                }
+                logger.info { "Inserted OPENROUTER_API_KEY setting entry (key=2)" }
+            } else {
+                logger.debug { "OPENROUTER_API_KEY setting entry (key=2) already exists" }
+            }
+
+            // Insert SHADOW_CHANNEL_ID setting (key = 3)
+            if (SettingCodesTable.select { SettingCodesTable.key eq 3L }.empty()) {
+                SettingCodesTable.insert {
+                    it[key] = 3L
+                    it[description] = "The Discord channel ID for shadow copies of removed scam messages"
+                }
+                logger.info { "Inserted SHADOW_CHANNEL_ID setting entry (key=3)" }
+            } else {
+                logger.debug { "SHADOW_CHANNEL_ID setting entry (key=3) already exists" }
+            }
+
+            logger.info { "SettingCodesTable initialization completed" }
         }
     }
 }

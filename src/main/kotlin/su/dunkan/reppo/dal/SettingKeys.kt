@@ -29,4 +29,15 @@ object SettingKeys {
      * Security: This key is encrypted at rest using AES-256-GCM.
      */
     const val OPENROUTER_API_KEY: Long = 2L
+
+    /**
+     * The Discord channel ID for shadow copies of removed scam messages.
+     *
+     * This setting stores the channel ID where removed scam messages are copied
+     * for audit and review purposes. Value should be a valid Discord channel ID
+     * as a string (e.g., "123456789012345678").
+     *
+     * Note: Channel IDs are not encrypted as they are not considered sensitive data.
+     */
+    const val SHADOW_CHANNEL_ID: Long = 3L
 }

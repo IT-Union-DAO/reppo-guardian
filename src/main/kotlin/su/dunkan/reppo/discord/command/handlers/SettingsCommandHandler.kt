@@ -101,6 +101,7 @@ class SettingsCommandHandler(
         when (val subcommand = getSubcommandName(event)) {
             "moderator-set" -> handleModeratorSet(event, response)
             "openrouter-key-set" -> handleOpenRouterKeySet(event, response)
+            "shadow-channel-set" -> handleShadowChannelSet(event, response)
             else -> handleUnknownSubcommand(event, response, subcommand)
         }
 
@@ -338,5 +339,96 @@ class SettingsCommandHandler(
             logger.error(e) { "Failed to extract openrouter-key-set parameters" }
             return null
         }
+    }
+
+    /**
+     * Handles the shadow-channel-set subcommand.
+     *
+     * Configures the Discord channel ID for shadow copies of removed scam messages.
+     *
+     * @param event The slash command interaction event
+     * @param response The ephemeral response behavior for sending replies
+     */
+    private suspend fun handleShadowChannelSet(event: ChatInputCommandInteractionCreateEvent, response: DeferredEphemeralMessageInteractionResponseBehavior) {
+        val guildId = event.interaction.data.guildId.value?.toString()
+        if (guildId == null) {
+            logger.error { "Missing guild ID in shadow-channel-set command" }
+            response.respond {
+                content = "❌ Failed to configure shadow channel: Guild context missing"
+            }
+            return
+        }
+
+        val channelId = extractShadowChannelSetParams(event)
+        if (channelId == null) {
+            response.respond {
+                content = "❌ Failed to configure shadow channel: Invalid parameters"
+            }
+            return
+        }
+
+        // Validate the channel ID format (Discord Snowflake: 18-19 digits)
+        if (!isValidSnowflake(channelId)) {
+            response.respond {
+                content = "❌ Invalid channel ID format. Must be a valid Discord channel ID."
+            }
+            return
+        }
+
+        settingsRepository.upsertSetting(guildId, SettingKeys.SHADOW_CHANNEL_ID, channelId)
+
+        // Log the successful operation
+        logger.info {
+            "SETTINGS_CHANGE: type=shadow_channel_set, guild=$guildId, channel=$channelId, " +
+            "changedBy=${event.interaction.user.id}, timestamp=${Instant.now()}"
+        }
+
+        response.respond {
+            content = "✅ Shadow copy channel configured: <#$channelId>"
+        }
+    }
+
+    /**
+     * Extracts the channel ID parameter for the shadow-channel-set subcommand.
+     *
+     * Expected parameters:
+     * - channelid (required): The Discord channel ID for shadow copies
+     *
+     * @param event The slash command interaction event
+     * @return The channel ID string if extraction succeeds, null if parameter is missing
+     */
+    private fun extractShadowChannelSetParams(event: ChatInputCommandInteractionCreateEvent): String? {
+        try {
+            // Check if the command is a SubCommand instance
+            val command = event.interaction.command
+            if (command !is dev.kord.core.entity.interaction.SubCommand) {
+                logger.error { "Command is not a SubCommand for shadow-channel-set" }
+                return null
+            }
+
+            // Extract channel ID parameter (required) - should be in strings map
+            val channelId = command.strings["channelid"]
+            if (channelId == null) {
+                logger.error { "Missing required 'channelid' parameter for shadow-channel-set" }
+                return null
+            }
+
+            // Return the channel ID as-is
+            return channelId
+        } catch (e: Exception) {
+            logger.error(e) { "Failed to extract shadow-channel-set parameters" }
+            return null
+        }
+    }
+
+    /**
+     * Validates if a string matches the Discord Snowflake format.
+     * Discord channel IDs are typically 18 or 19 digits long.
+     *
+     * @param id The ID string to validate
+     * @return true if the ID is a valid Discord Snowflake format, false otherwise
+     */
+    private fun isValidSnowflake(id: String): Boolean {
+        return id.all { it.isDigit() } && (id.length == 18 || id.length == 19)
     }
 }

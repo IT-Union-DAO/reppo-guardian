@@ -66,29 +66,36 @@ class HelpCommandHandler(
         val guildId = event.interaction.data.guildId.value?.toString()
 
         // Retrieve settings with defaults and error handling
-        val (aiModel, maskedApiKey) = try {
-            retrieveSettings(guildId)
-        } catch (e: Exception) {
-            logger.error(e) { "Failed to retrieve settings for guild=$guildId: ${e.message}" }
-            Pair("xiaomi/mimo-v2-flash:free (default)", "(not configured)")
+        val (aiModel, maskedApiKey) = retrieveSettings(guildId)
+
+        // Get bot status for the guild
+        val statusInfo = if (guildId != null) {
+            getBotStatus(guildId)
+        } else {
+            BotStatus(isActive = false, hasApiKey = false, hasShadowChannel = false, shadowChannelId = null)
         }
+
+        val statusDisplay = buildStatusDisplay(statusInfo)
 
         // Build and send welcome message with bot purpose and command instructions
         response.respond {
             content = """
+                $statusDisplay
+
                 **Welcome to Reppo Guardian** 👋
-                
+
                 An intelligent Discord anti-scam bot that detects and removes scam messages while preserving them for moderator review.
-                
+
                 **Current Settings:**
                 • AI Model: $aiModel
                 • API Key: $maskedApiKey
-                
+
                 **Available Commands:**
                 • `/help` - Show this welcome message and command instructions
                 • `/settings moderator-set <@user> [publicKey]` - Set moderator for the guild (Admin only)
                 • `/settings openrouter-key-set <key>` - Configure OpenRouter API key (Admin only)
-                
+                • `/settings shadow-channel-set <channelId>` - Configure shadow copy channel (Admin only)
+
                 **For more information**, contact your server administrators.
             """.trimIndent()
         }
@@ -110,7 +117,6 @@ class HelpCommandHandler(
 
         // Retrieve AI model (with default fallback)
         val aiModel = settingsRepository.getSetting(guildId, SettingKeys.AI_MODEL)
-            ?.let { "$it" } // Use configured value
             ?: "xiaomi/mimo-v2-flash:free (default)" // Use default
 
         // Retrieve and mask API key
@@ -136,5 +142,73 @@ class HelpCommandHandler(
         val visiblePart = key.take(3)
         val maskedLength = max(0, key.length - 3)
         return visiblePart + "*".repeat(maskedLength)
+    }
+
+    /**
+     * Data class representing the status of the bot in a guild.
+     *
+     * @property isActive Whether the bot is active (both API key and shadow channel configured)
+     * @property hasApiKey Whether the OpenRouter API key is configured
+     * @property hasShadowChannel Whether the shadow channel is configured
+     * @property shadowChannelId The ID of the configured shadow channel, or null if not configured
+     */
+    data class BotStatus(
+        val isActive: Boolean,
+        val hasApiKey: Boolean,
+        val hasShadowChannel: Boolean,
+        val shadowChannelId: String?
+    )
+
+    /**
+     * Gets the bot status for a given guild by checking required settings.
+     *
+     * @param guildId The Discord guild ID
+     * @return BotStatus with activation status and configuration details
+     */
+    private suspend fun getBotStatus(guildId: String): BotStatus {
+        val apiKey = settingsRepository.getSetting(guildId, SettingKeys.OPENROUTER_API_KEY)
+        val shadowChannelId = settingsRepository.getSetting(guildId, SettingKeys.SHADOW_CHANNEL_ID)
+
+        val hasApiKey = !apiKey.isNullOrEmpty()
+        val hasShadowChannel = !shadowChannelId.isNullOrEmpty()
+
+        return BotStatus(
+            isActive = hasApiKey && hasShadowChannel,
+            hasApiKey = hasApiKey,
+            hasShadowChannel = hasShadowChannel,
+            shadowChannelId = shadowChannelId
+        )
+    }
+
+    /**
+     * Builds a status display string for the help command based on the bot status.
+     *
+     * @param status The current BotStatus
+     * @return Formatted status display string
+     */
+    private fun buildStatusDisplay(status: BotStatus): String {
+        return if (status.isActive) {
+            "✅ **Status: Active**\n" +
+            "• OpenRouter API: ✅ Configured\n" +
+            "• Shadow Channel: ✅ Configured (<#${status.shadowChannelId}>)"
+        } else {
+            val apiKeyStatus = if (status.hasApiKey) "✅ Configured" else "⚠️ Not configured"
+            val shadowChannelStatus = if (status.hasShadowChannel) "✅ Configured" else "⚠️ Not configured"
+
+            val statusText = "❌ **Status: Inactive**\n" +
+                "• OpenRouter API: $apiKeyStatus\n" +
+                "• Shadow Channel: $shadowChannelStatus"
+
+            // Add admin instructions if the bot is inactive
+            val adminInstructions = if (!status.hasApiKey || !status.hasShadowChannel) {
+                "\n\n**Admin:** Configure missing settings with /settings commands to activate the bot:\n" +
+                if (!status.hasApiKey) "• Set OpenRouter API key: `/settings openrouter-key-set <key>`\n" else "" +
+                if (!status.hasShadowChannel) "• Set shadow channel: `/settings shadow-channel-set <channelId>`" else ""
+            } else {
+                ""
+            }
+
+            statusText + adminInstructions
+        }
     }
 }
