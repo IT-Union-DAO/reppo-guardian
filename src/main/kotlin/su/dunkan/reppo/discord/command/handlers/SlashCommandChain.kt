@@ -40,24 +40,5 @@ class SlashCommandChain(
                 return
             }
         }
-
-        // No handler matched; send unknown command response
-        logger.warn { "No handler found for command: /$commandName" }
-        sendUnknownCommandResponse(event)
-    }
-
-    /**
-     * Sends a default response when no handler recognizes the command.
-     *
-     * @param event The slash command event
-     */
-    private suspend fun sendUnknownCommandResponse(event: ChatInputCommandInteractionCreateEvent) {
-        try {
-            val deferred = event.interaction.deferPublicResponse()
-            logger.debug { "Deferred response for unknown command: ${deferred::class.simpleName}" }
-            // TODO: Implement proper response sending once Kord API is understood
-        } catch (e: Exception) {
-            logger.error(e) { "Failed to send unknown command response" }
-        }
     }
 }

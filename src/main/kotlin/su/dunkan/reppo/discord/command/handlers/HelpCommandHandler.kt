@@ -54,8 +54,6 @@ class HelpCommandHandler(
      * @param event The slash command event from Discord
      */
     override suspend fun handle(event: ChatInputCommandInteractionCreateEvent) {
-        logger.debug { "Processing /help command" }
-
         // Defer an ephemeral response (visible only to caller, required by Discord within 3 seconds)
         val response = event.interaction.deferEphemeralResponse()
 
