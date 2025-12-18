@@ -1,6 +1,6 @@
 ---
 agent: kotlin-developer
-model: openrouter/haiku
+model: openrouter/sonnet
 description: Implement an approved OpenSpec change and keep tasks in sync.
 ---
 

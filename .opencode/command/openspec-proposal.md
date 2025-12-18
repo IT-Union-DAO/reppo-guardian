@@ -1,6 +1,6 @@
 ---
 agent: kotlin-developer
-model: openrouter/haiku
+model: openrouter/sonnet
 description: Scaffold a new OpenSpec change and validate strictly.
 ---
 
