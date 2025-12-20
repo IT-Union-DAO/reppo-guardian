@@ -11,9 +11,8 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.core.annotation.Single
 import su.dunkan._database.tables.ScamLogTable
 import su.dunkan.reppo.util.hash.Sha256Util
-import java.time.OffsetDateTime
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
+import kotlin.time.ExperimentalTime
 
 /**
  * Repository for performing CRUD operations on the ScamLogTable.
@@ -27,6 +26,7 @@ import kotlin.time.Instant
  *
  * @property database The database instance to operate on
  */
+@OptIn(ExperimentalTime::class)
 @Single
 class ScamLogRepository(
     private val database: Database
@@ -56,7 +56,8 @@ class ScamLogRepository(
      * @property moderatorDiscordId Optional Discord ID of the moderating user
      * @property moderationTimestamp Optional time when human moderation occurred
      */
-    data class ScamLogEntry @OptIn(ExperimentalTime::class) constructor(
+    @OptIn(ExperimentalTime::class)
+    data class ScamLogEntry constructor(
         val id: Int,
         val messageId: String,
         val channelId: String,
@@ -68,13 +69,43 @@ class ScamLogRepository(
         val llmRawResponse: String,
         val llmVerdict: String,
         val actionTaken: String,
-        val actionTimestamp: java.time.OffsetDateTime,
+        val actionTimestamp: Instant,
         val modelName: String,
         val humanVerdict: String?,
         val humanComment: String?,
         val moderatorPublicKey: String?,
         val moderatorDiscordId: String?,
         val moderationTimestamp: Instant?
+    )
+
+    /**
+     * Data class representing the data needed to insert a new scam log entry.
+     *
+     * @property messageId The ID of the Discord message
+     * @property channelId The ID of the Discord channel where the message was posted
+     * @property userId The ID of the user who posted the message (will be hashed)
+     * @property timestamp The time when the original message was posted
+     * @property text The text content of the message
+     * @property attachments JSON array of attachment URLs or metadata
+     * @property llmPrompt The prompt sent to the LLM for evaluation
+     * @property llmRawResponse The raw response from the LLM
+     * @property llmVerdict The verdict from the LLM as a string (SCAM, SAFE, or UNSURE)
+     * @property actionTaken The action taken by the system (e.g., SHADOW_DELETE)
+     * @property modelName The name of the LLM model used for evaluation
+     */
+    @OptIn(ExperimentalTime::class)
+    data class ScamLogData(
+        val messageId: String,
+        val channelId: String,
+        val userId: String,
+        val timestamp: Instant,
+        val text: String,
+        val attachments: String,
+        val llmPrompt: String,
+        val llmRawResponse: String,
+        val llmVerdict: String,
+        val actionTaken: String,
+        val modelName: String
     )
 
     /**
@@ -85,48 +116,26 @@ class ScamLogRepository(
      *
      * User ID is automatically hashed using SHA-256 for privacy preservation.
      *
-     * @param messageId The ID of the Discord message
-     * @param channelId The ID of the Discord channel where the message was posted
-     * @param userId The ID of the user who posted the message (will be hashed)
-     * @param timestamp The time when the original message was posted
-     * @param text The text content of the message
-     * @param attachments JSON array of attachment URLs or metadata
-     * @param llmPrompt The prompt sent to the LLM for evaluation
-     * @param llmRawResponse The raw response from the LLM
-     * @param llmVerdict The verdict from the LLM as a string (SCAM, SAFE, or UNSURE)
-     * @param actionTaken The action taken by the system (e.g., SHADOW_DELETE)
-     * @param modelName The name of the LLM model used for evaluation
+     * @param scamLogData The data needed to create a scam log entry
      * @return The auto-generated ID of the inserted scam log entry
      */
-    fun insertScamLog(
-        messageId: String,
-        channelId: String,
-        userId: String,
-        timestamp: OffsetDateTime,
-        text: String,
-        attachments: String,
-        llmPrompt: String,
-        llmRawResponse: String,
-        llmVerdict: String,
-        actionTaken: String,
-        modelName: String
-    ): Int {
-        val userHash = Sha256Util.hash(userId)
+    fun insertScamLog(scamLogData: ScamLogData): Int {
+        val userHash = Sha256Util.hash(scamLogData.userId)
 
         val insertedId = transaction(database) {
             // Insert the record
             val insertStatement = ScamLogTable.insert {
-                it[ScamLogTable.messageId] = messageId
-                it[ScamLogTable.channelId] = channelId
+                it[ScamLogTable.messageId] = scamLogData.messageId
+                it[ScamLogTable.channelId] = scamLogData.channelId
                 it[ScamLogTable.userHash] = userHash
-                it[ScamLogTable.timestamp] = timestamp
-                it[ScamLogTable.text] = text
-                it[ScamLogTable.attachments] = attachments
-                it[ScamLogTable.llmPrompt] = llmPrompt
-                it[ScamLogTable.llmRawResponse] = llmRawResponse
-                it[ScamLogTable.llmVerdict] = llmVerdict
-                it[ScamLogTable.actionTaken] = actionTaken
-                it[ScamLogTable.modelName] = modelName
+                it[ScamLogTable.timestamp] = scamLogData.timestamp
+                it[ScamLogTable.text] = scamLogData.text
+                it[ScamLogTable.attachments] = scamLogData.attachments
+                it[ScamLogTable.llmPrompt] = scamLogData.llmPrompt
+                it[ScamLogTable.llmRawResponse] = scamLogData.llmRawResponse
+                it[ScamLogTable.llmVerdict] = scamLogData.llmVerdict
+                it[ScamLogTable.actionTaken] = scamLogData.actionTaken
+                it[ScamLogTable.modelName] = scamLogData.modelName
                 // actionTimestamp will use clientDefault
             }
 
@@ -137,7 +146,7 @@ class ScamLogRepository(
             if (generatedId == 0) {
                 // This approach works for SQLite which may not return the generated key immediately
                 ScamLogTable.selectAll()
-                    .where { ScamLogTable.messageId eq messageId and (ScamLogTable.timestamp eq timestamp) }
+                    .where { ScamLogTable.messageId eq scamLogData.messageId and (ScamLogTable.timestamp eq scamLogData.timestamp) }
                     .orderBy(ScamLogTable.id, org.jetbrains.exposed.v1.core.SortOrder.DESC)
                     .limit(1)
                     .firstOrNull()?.get(ScamLogTable.id) ?: 0
@@ -146,7 +155,7 @@ class ScamLogRepository(
             }
         }
 
-        logger.debug { "Inserted scam log entry with ID: $insertedId, message: $messageId, channel: $channelId" }
+        logger.debug { "Inserted scam log entry with ID: $insertedId, message: ${scamLogData.messageId}, channel: ${scamLogData.channelId}" }
 
         return insertedId
     }
@@ -191,7 +200,7 @@ class ScamLogRepository(
                 }
         }
 
-        logger.debug { "Retrieved ${'$'}{result.size} scam log entries for channel: ${'$'}channelId" }
+        logger.debug { "Retrieved ${result.size} scam log entries for channel: $channelId" }
 
         return result
     }

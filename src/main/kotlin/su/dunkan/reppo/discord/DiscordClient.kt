@@ -1,5 +1,6 @@
 package su.dunkan.reppo.discord
 
+import dev.kord.common.entity.InteractionType
 import dev.kord.core.Kord
 import dev.kord.core.event.guild.GuildCreateEvent
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
@@ -96,6 +97,11 @@ class DiscordClient(
                 return@on
             }
 
+            if (message.interaction?.data?.type == InteractionType.ApplicationCommand) {
+                logger.debug { "Skipping bot interaction command: ${message.data.content}" }
+                return@on
+            }
+            
             // Skip if message is not in a guild (DMs)
             val guild = message.getGuildOrNull()
             if (guild == null) {

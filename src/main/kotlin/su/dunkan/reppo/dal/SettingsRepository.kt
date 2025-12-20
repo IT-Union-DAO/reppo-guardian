@@ -1,16 +1,23 @@
 package su.dunkan.reppo.dal
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import org.jetbrains.exposed.v1.core.*
-import org.jetbrains.exposed.v1.jdbc.*
+import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.update
 import org.koin.core.annotation.Single
 import su.dunkan._database.tables.SettingsTable
-import java.util.Base64
+import java.util.*
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 private val logger = KotlinLogging.logger {}
 
@@ -123,6 +130,7 @@ class SettingsRepository(private val database: Database) {
      * @param value The setting value to store
      * @throws IllegalStateException if encryption fails for encrypted settings
      */
+    @ExperimentalTime
     fun upsertSetting(guildId: String, settingKey: Long, value: String) = transaction(database) {
         // Encrypt if this is a sensitive setting
         val valueToStore = if (settingKey in ENCRYPTED_KEYS) {
@@ -154,7 +162,7 @@ class SettingsRepository(private val database: Database) {
                 }
             ) {
                 it[SettingsTable.value] = valueToStore
-                it[SettingsTable.updatedAt] = java.time.OffsetDateTime.now()
+                it[SettingsTable.updatedAt] = Clock.System.now()
             }
             logger.debug { "Updated setting: guild=$guildId, key=$settingKey" }
         } else {
@@ -175,6 +183,7 @@ class SettingsRepository(private val database: Database) {
      * @param settingKey The setting key constant from SettingKeys
      * @return true if a setting was deleted, false if no setting existed
      */
+    @ExperimentalTime
     fun deleteSetting(guildId: String, settingKey: Long): Boolean = transaction(database) {
         val deletedCount = SettingsTable.deleteWhere {
             (SettingsTable.guildId eq guildId) and (SettingsTable.settingKeyId eq settingKey)

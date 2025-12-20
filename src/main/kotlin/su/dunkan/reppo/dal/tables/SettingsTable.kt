@@ -1,8 +1,8 @@
 package su.dunkan._database.tables
 
 import org.jetbrains.exposed.v1.core.Table
-import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
-import java.time.OffsetDateTime
+import su.dunkan.reppo.dal.db.instantMillis
+import kotlin.time.ExperimentalTime
 
 /**
  * Settings table for storing application configuration per Discord server.
@@ -12,8 +12,14 @@ object SettingsTable : Table("settings") {
     val guildId = varchar("guild_id", 255) // Discord server ID
     val settingKeyId = long("setting_key_id") references SettingCodesTable.id
     val value = text("value")
-    val createdAt = timestampWithTimeZone("created_at").clientDefault { OffsetDateTime.now() }
-    val updatedAt = timestampWithTimeZone("updated_at").clientDefault { OffsetDateTime.now() }
+
+    @ExperimentalTime
+    val createdAt =
+        instantMillis("created_at").clientDefault { kotlin.time.Clock.System.now() }
+
+    @OptIn(ExperimentalTime::class)
+    val updatedAt =
+        instantMillis("updated_at").clientDefault { kotlin.time.Clock.System.now() }
 
     override val primaryKey = PrimaryKey(guildId, settingKeyId)
 

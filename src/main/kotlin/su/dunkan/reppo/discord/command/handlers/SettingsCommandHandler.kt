@@ -2,18 +2,16 @@ package su.dunkan.reppo.discord.command.handlers
 
 import dev.kord.common.entity.Permission
 import dev.kord.common.entity.Snowflake
-import dev.kord.core.behavior.interaction.response.respond
-import dev.kord.core.behavior.interaction.response.EphemeralInteractionResponseBehavior
 import dev.kord.core.behavior.interaction.response.DeferredEphemeralMessageInteractionResponseBehavior
-import dev.kord.core.entity.interaction.*
+import dev.kord.core.behavior.interaction.response.respond
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.dal.ManagerRepository
 import su.dunkan.reppo.dal.SettingKeys
 import su.dunkan.reppo.dal.SettingsRepository
-import java.time.Instant
-import kotlin.collections.firstOrNull
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 private val logger = KotlinLogging.logger { }
 
@@ -61,6 +59,7 @@ class SettingsCommandHandler(
      *
      * @param event The slash command interaction event
      */
+    @ExperimentalTime
     override suspend fun handle(event: ChatInputCommandInteractionCreateEvent) {
         logger.debug { "Processing /settings command" }
 
@@ -94,7 +93,7 @@ class SettingsCommandHandler(
         }
 
         // User is authorized - log and process command
-        val timestamp = Instant.now()
+        val timestamp = Clock.System.now()
         logger.info { "SETTINGS_COMMAND: user=${event.interaction.user.id}, guild=$guildId, timestamp=$timestamp" }
 
         // Route to appropriate subcommand handler
@@ -116,7 +115,11 @@ class SettingsCommandHandler(
      * @param event The slash command interaction event
      * @param response The ephemeral response behavior for sending replies
      */
-    private suspend fun handleModeratorSet(event: ChatInputCommandInteractionCreateEvent, response: DeferredEphemeralMessageInteractionResponseBehavior) {
+    @ExperimentalTime
+    private suspend fun handleModeratorSet(
+        event: ChatInputCommandInteractionCreateEvent,
+        response: DeferredEphemeralMessageInteractionResponseBehavior
+    ) {
         val guildId = event.interaction.data.guildId.value?.toString()
         if (guildId == null) {
             logger.error { "Missing guild ID in moderator-set command" }
@@ -136,11 +139,11 @@ class SettingsCommandHandler(
 
         try {
             managerRepository.upsertManager(guildId, params.userId, params.publicKey)
-            
+
             // Log the successful operation (without sensitive data)
-            logger.info { 
+            logger.info {
                 "SETTINGS_CHANGE: type=moderator_set, guild=$guildId, moderator=${params.userId}, " +
-                "changedBy=${event.interaction.user.id}, timestamp=${Instant.now()}" 
+                        "changedBy=${event.interaction.user.id}, timestamp=${Clock.System.now()}"
             }
 
             response.respond {
@@ -163,7 +166,11 @@ class SettingsCommandHandler(
      * @param event The slash command interaction event
      * @param response The ephemeral response behavior for sending replies
      */
-    private suspend fun handleOpenRouterKeySet(event: ChatInputCommandInteractionCreateEvent, response: DeferredEphemeralMessageInteractionResponseBehavior) {
+    @ExperimentalTime
+    private suspend fun handleOpenRouterKeySet(
+        event: ChatInputCommandInteractionCreateEvent,
+        response: DeferredEphemeralMessageInteractionResponseBehavior
+    ) {
         val guildId = event.interaction.data.guildId.value?.toString()
         if (guildId == null) {
             logger.error { "Missing guild ID in openrouter-key-set command" }
@@ -183,11 +190,11 @@ class SettingsCommandHandler(
 
         try {
             settingsRepository.upsertSetting(guildId, SettingKeys.OPENROUTER_API_KEY, apiKey)
-            
+
             // Log the successful operation (without the actual key)
-            logger.info { 
+            logger.info {
                 "SETTINGS_CHANGE: type=api_key_set, guild=$guildId, setting=OPENROUTER_API_KEY, " +
-                "changedBy=${event.interaction.user.id}, timestamp=${Instant.now()}" 
+                        "changedBy=${event.interaction.user.id}, timestamp=${Clock.System.now()}"
             }
 
             response.respond {
@@ -212,7 +219,7 @@ class SettingsCommandHandler(
      * @param subcommand The unknown subcommand name
      */
     private suspend fun handleUnknownSubcommand(
-        event: ChatInputCommandInteractionCreateEvent, 
+        event: ChatInputCommandInteractionCreateEvent,
         response: DeferredEphemeralMessageInteractionResponseBehavior,
         subcommand: String?
     ) {
@@ -223,17 +230,17 @@ class SettingsCommandHandler(
     }
 
     /**
-      * Checks if the user executing the command has Administrator permission in the guild.
-      *
-      * @param event The command interaction event
-      * @param guildId The Discord guild ID as Snowflake
-      * @return true if the user has Administrator permission, false otherwise
-      */
+     * Checks if the user executing the command has Administrator permission in the guild.
+     *
+     * @param event The command interaction event
+     * @param guildId The Discord guild ID as Snowflake
+     * @return true if the user has Administrator permission, false otherwise
+     */
     private suspend fun isGuildAdmin(event: ChatInputCommandInteractionCreateEvent, guildId: Snowflake): Boolean {
         return try {
             // Get the member object from the guild
             val member = event.interaction.user.asMember(guildId)
-            
+
             // Check if user has Administrator permission
             val permissions = member.getPermissions()
             permissions.contains(Permission.Administrator)
@@ -255,7 +262,7 @@ class SettingsCommandHandler(
         if (command is dev.kord.core.entity.interaction.SubCommand) {
             return command.name
         }
-        
+
         logger.warn { "Command is not a SubCommand: ${command::class.simpleName}" }
         return null
     }
@@ -349,7 +356,11 @@ class SettingsCommandHandler(
      * @param event The slash command interaction event
      * @param response The ephemeral response behavior for sending replies
      */
-    private suspend fun handleShadowChannelSet(event: ChatInputCommandInteractionCreateEvent, response: DeferredEphemeralMessageInteractionResponseBehavior) {
+    @ExperimentalTime
+    private suspend fun handleShadowChannelSet(
+        event: ChatInputCommandInteractionCreateEvent,
+        response: DeferredEphemeralMessageInteractionResponseBehavior
+    ) {
         val guildId = event.interaction.data.guildId.value?.toString()
         if (guildId == null) {
             logger.error { "Missing guild ID in shadow-channel-set command" }
@@ -380,7 +391,7 @@ class SettingsCommandHandler(
         // Log the successful operation
         logger.info {
             "SETTINGS_CHANGE: type=shadow_channel_set, guild=$guildId, channel=$channelId, " +
-            "changedBy=${event.interaction.user.id}, timestamp=${Instant.now()}"
+                    "changedBy=${event.interaction.user.id}, timestamp=${Clock.System.now()}"
         }
 
         response.respond {
