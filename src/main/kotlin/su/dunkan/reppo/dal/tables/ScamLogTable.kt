@@ -14,7 +14,7 @@ object ScamLogTable : Table("scam_logs") {
     val messageId = varchar("message_id", 255)
     val channelId = varchar("channel_id", 255)
     val userHash = varchar("user_hash", 64) // SHA256 hash
-    val timestamp = timestampWithTimeZone("timestamp").clientDefault { OffsetDateTime.now() }
+    val timestamp = long("timestamp").clientDefault { OffsetDateTime.now() }
     val text = text("text")
     val attachments = text("attachments") // JSON array
     val llmPrompt = text("llm_prompt")

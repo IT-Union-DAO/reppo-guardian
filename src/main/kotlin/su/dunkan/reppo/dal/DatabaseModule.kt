@@ -1,13 +1,17 @@
 package su.dunkan.di
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.core.annotation.Configuration
 import org.koin.core.annotation.Module
 import org.koin.core.annotation.Single
 import su.dunkan._database.DatabaseMigrationService
 import su.dunkan._database.tables.SettingCodesTable
+import su.dunkan._database.tables.SettingCodesTable.key
 
 private val logger = KotlinLogging.logger {}
 
@@ -120,10 +124,11 @@ class DatabaseModule {
             logger.info { "Initializing SettingCodesTable entries..." }
 
             // Insert AI_MODEL setting (key = 1)
-            if (SettingCodesTable.select { SettingCodesTable.key eq 1L }.empty()) {
+            if (SettingCodesTable.select(key).where { key eq 1L }.empty()) {
                 SettingCodesTable.insert {
                     it[key] = 1L
-                    it[description] = "The AI model used for scam classification (e.g., xiaomi/mimo-v2-flash:free, gpt-4-turbo, claude-3-opus)"
+                    it[description] =
+                        "The AI model used for scam classification (e.g., xiaomi/mimo-v2-flash:free, gpt-4-turbo, claude-3-opus)"
                 }
                 logger.info { "Inserted AI_MODEL setting entry (key=1)" }
             } else {
@@ -131,7 +136,7 @@ class DatabaseModule {
             }
 
             // Insert OPENROUTER_API_KEY setting (key = 2)
-            if (SettingCodesTable.select { SettingCodesTable.key eq 2L }.empty()) {
+            if (SettingCodesTable.select(key).where { key eq 2L }.empty()) {
                 SettingCodesTable.insert {
                     it[key] = 2L
                     it[description] = "The OpenRouter API key for LLM classification (encrypted at rest)"
@@ -142,7 +147,7 @@ class DatabaseModule {
             }
 
             // Insert SHADOW_CHANNEL_ID setting (key = 3)
-            if (SettingCodesTable.select { SettingCodesTable.key eq 3L }.empty()) {
+            if (SettingCodesTable.select(key).where { key eq 3L }.empty()) {
                 SettingCodesTable.insert {
                     it[key] = 3L
                     it[description] = "The Discord channel ID for shadow copies of removed scam messages"

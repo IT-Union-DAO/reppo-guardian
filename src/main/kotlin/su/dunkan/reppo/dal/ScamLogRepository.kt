@@ -1,16 +1,19 @@
 package su.dunkan.reppo.dal
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.datetime.Instant
+import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.SortOrder
-import org.jetbrains.exposed.v1.jdbc.SqlExpressionBuilder.eq
-import org.jetbrains.exposed.v1.jdbc.insertReturning
+import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.core.annotation.Single
 import su.dunkan._database.tables.ScamLogTable
 import su.dunkan.reppo.util.hash.Sha256Util
 import java.time.OffsetDateTime
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /**
  * Repository for performing CRUD operations on the ScamLogTable.
@@ -53,7 +56,7 @@ class ScamLogRepository(
      * @property moderatorDiscordId Optional Discord ID of the moderating user
      * @property moderationTimestamp Optional time when human moderation occurred
      */
-    data class ScamLogEntry(
+    data class ScamLogEntry @OptIn(ExperimentalTime::class) constructor(
         val id: Int,
         val messageId: String,
         val channelId: String,
@@ -111,7 +114,8 @@ class ScamLogRepository(
         val userHash = Sha256Util.hash(userId)
 
         val insertedId = transaction(database) {
-            ScamLogTable.insertReturning {
+            // Insert the record
+            val insertStatement = ScamLogTable.insert {
                 it[ScamLogTable.messageId] = messageId
                 it[ScamLogTable.channelId] = channelId
                 it[ScamLogTable.userHash] = userHash
@@ -123,10 +127,26 @@ class ScamLogRepository(
                 it[ScamLogTable.llmVerdict] = llmVerdict
                 it[ScamLogTable.actionTaken] = actionTaken
                 it[ScamLogTable.modelName] = modelName
-            }[ScamLogTable.id].value
+                // actionTimestamp will use clientDefault
+            }
+
+            // Get the generated ID
+            val generatedId = insertStatement[ScamLogTable.id]
+
+            // If the database didn't return the generated ID, we need to query for it
+            if (generatedId == 0) {
+                // This approach works for SQLite which may not return the generated key immediately
+                ScamLogTable.selectAll()
+                    .where { ScamLogTable.messageId eq messageId and (ScamLogTable.timestamp eq timestamp) }
+                    .orderBy(ScamLogTable.id, org.jetbrains.exposed.v1.core.SortOrder.DESC)
+                    .limit(1)
+                    .firstOrNull()?.get(ScamLogTable.id) ?: 0
+            } else {
+                generatedId
+            }
         }
 
-        logger.debug { "Inserted scam log entry with ID: ${'$'}insertedId, message: ${'$'}messageId, channel: ${'$'}channelId" }
+        logger.debug { "Inserted scam log entry with ID: $insertedId, message: $messageId, channel: $channelId" }
 
         return insertedId
     }
@@ -149,11 +169,11 @@ class ScamLogRepository(
                 .limit(limit)
                 .map { row ->
                     ScamLogEntry(
-                        id = row[ScamLogTable.id].value,
+                        id = row[ScamLogTable.id],
                         messageId = row[ScamLogTable.messageId],
                         channelId = row[ScamLogTable.channelId],
                         userHash = row[ScamLogTable.userHash],
-                        timestamp = Instant.fromJavaInstant(row[ScamLogTable.timestamp]),
+                        timestamp = row[ScamLogTable.timestamp],
                         text = row[ScamLogTable.text],
                         attachments = row[ScamLogTable.attachments],
                         llmPrompt = row[ScamLogTable.llmPrompt],
@@ -166,7 +186,7 @@ class ScamLogRepository(
                         humanComment = row[ScamLogTable.humanComment],
                         moderatorPublicKey = row[ScamLogTable.moderatorPublicKey],
                         moderatorDiscordId = row[ScamLogTable.moderatorDiscordId],
-                        moderationTimestamp = row[ScamLogTable.moderationTimestamp]?.let { Instant.fromJavaInstant(it) }
+                        moderationTimestamp = row[ScamLogTable.moderationTimestamp]
                     )
                 }
         }

@@ -2,17 +2,17 @@ package su.dunkan.reppo.shadow
 
 import dev.kord.common.entity.Snowflake
 import dev.kord.core.Kord
+import dev.kord.core.behavior.channel.createMessage
 import dev.kord.core.entity.Message
 import dev.kord.core.entity.channel.TextChannel
-import dev.kord.rest.builder.message.create.embed
+import dev.kord.rest.builder.message.embed
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.datetime.Instant
+import org.koin.core.annotation.Single
 import su.dunkan.reppo.dal.ScamLogRepository
-import su.dunkan.reppo.dal.SettingsRepository
 import su.dunkan.reppo.dal.SettingKeys
+import su.dunkan.reppo.dal.SettingsRepository
 import su.dunkan.reppo.evaluation.EvaluationResult
 import su.dunkan.reppo.evaluation.ScamVerdict
-import org.koin.core.annotation.Single
 
 /**
  * Component responsible for creating shadow copies of scam messages to a dedicated channel
@@ -36,13 +36,13 @@ class ShadowCopyHandler(
      * and persists the message data to the database.
      *
      * @param kord The Kord client instance for Discord API access
-     * @param message The original Discord message that was flagged as scam
+     * @param scamMessage The original Discord message that was flagged as scam
      * @param evaluationResult The result of the message evaluation
      * @param guildId The Discord guild ID where the original message was posted
      */
     suspend fun createShadowCopy(
         kord: Kord,
-        message: Message,
+        scamMessage: Message,
         evaluationResult: EvaluationResult,
         guildId: String
     ) {
@@ -55,26 +55,66 @@ class ShadowCopyHandler(
             ?: throw IllegalStateException("Shadow channel $shadowChannelId not found or not accessible")
 
         // Create and send the shadow copy embed
-        val createdMessage = shadowChannel.createMessage {
+        val createdMessage: Message = shadowChannel.createMessage() {
+            messageReference = scamMessage.id
             embed {
-                buildShadowEmbed(message, evaluationResult.verdict)
+                title = "🚨 Scam Detected"
+                description = if (scamMessage.content.length > 4000) {
+                    scamMessage.content.substring(0, 4000) + "..."
+                } else {
+                    scamMessage.content
+                }
+
+                color = when (evaluationResult.verdict) {
+                    ScamVerdict.SCAM -> dev.kord.common.Color(255, 0, 0)
+                    else -> dev.kord.common.Color(0, 0, 255)
+                }
+
+                field {
+                    name = "scamMessage ID"
+                    value = scamMessage.id.toString()
+                    inline = true
+                }
+
+                field {
+                    name = "Channel"
+                    value = "<#${scamMessage.channelId}>"
+                    inline = true
+                }
+
+                field {
+                    name = "Author"
+                    value = "<@${scamMessage.author?.id}>"
+                    inline = true
+                }
+
+                field {
+                    name = "Verdict"
+                    value = evaluationResult.verdict.name
+                    inline = true
+                }
+
+                footer {
+                    text = "Shadow Copy System"
+                }
             }
         }
 
+
         // Persist the scam log to the database
-        val attachmentsJson = if (message.attachments.isNotEmpty()) {
+        val attachmentsJson = if (scamMessage.attachments.isNotEmpty()) {
             // Convert attachments to JSON array format
-            message.attachments.joinToString(",", prefix = "[", postfix = "]") { "\"${it.url}\"" }
+            scamMessage.attachments.joinToString(",", prefix = "[", postfix = "]") { "\"${it.url}\"" }
         } else {
             "[]"
         }
 
         val scamLogId = scamLogRepository.insertScamLog(
-            messageId = message.id.toString(),
-            channelId = message.channelId.toString(),
-            userId = message.author?.id?.toString() ?: "unknown",
-            timestamp = message.timestamp,
-            text = message.content,
+            messageId = scamMessage.id.toString(),
+            channelId = scamMessage.channelId.toString(),
+            userId = scamMessage.author?.id?.toString() ?: "unknown",
+            timestamp = scamMessage.timestamp,
+            text = scamMessage.content,
             attachments = attachmentsJson,
             llmPrompt = evaluationResult.prompt,
             llmRawResponse = evaluationResult.rawResponse,
@@ -84,58 +124,18 @@ class ShadowCopyHandler(
         )
 
         logger.info {
-            "SHADOW_COPY_CREATED: message=${message.id}, channel=${message.channelId}, " +
-            "shadowChannel=$shadowChannelId, verdict=${evaluationResult.verdict}, logId=$scamLogId"
+            "SHADOW_COPY_CREATED: message=${scamMessage.id}, channel=${scamMessage.channelId}, " +
+                    "shadowChannel=$shadowChannelId, verdict=${evaluationResult.verdict}, logId=$scamLogId"
         }
     }
 
-    /**
-     * Builds an embed containing the message data for the shadow copy.
-     *
-     * @param message The original Discord message
-     * @param verdict The evaluation verdict for the message
-     * @return Lambda for configuring the embed
-     */
-    private fun buildShadowEmbed(message: Message, verdict: ScamVerdict) = {
-        title = "🚨 Scam Detected"
-        description = if (message.content.length > 4000) {
-            message.content.substring(0, 4000) + "..."
-        } else {
-            message.content
-        }
-        
-        color = when (verdict) {
-            ScamVerdict.SCAM -> dev.kord.common.Color.Red
-            else -> dev.kord.common.Color.Yellow
-        }
-        
-        field {
-            name = "Message ID"
-            value = message.id.toString()
-            inline = true
-        }
-        
-        field {
-            name = "Channel" 
-            value = "<#${message.channelId}>"
-            inline = true
-        }
-        
-        field {
-            name = "Author"
-            value = "<@${message.author?.id}>"
-            inline = true
-        }
-        
-        field {
-            name = "Verdict"
-            value = verdict.name
-            inline = true
-        }
-        
-        timestamp = message.timestamp
-        footer {
-            text = "Shadow Copy System"
-        }
-    }
+//    /**
+//     * Builds an embed containing the message data for the shadow copy.
+//     *
+//     * @param message The original Discord message
+//     * @param verdict The evaluation verdict for the message
+//     * @return Lambda for configuring the embed
+//     */
+//    private fun buildShadowEmbed(message: Message, verdict: ScamVerdict): EmbedBuilder =
+//        return UserMessageCreateBuilder().embed()
 }

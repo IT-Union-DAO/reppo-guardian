@@ -1,15 +1,15 @@
 package su.dunkan.reppo.evaluation
 
-import ai.koog.agents.AIAgent
-import ai.koog.agents.functional.functionalStrategy
-import ai.koog.prompt.executor.PromptExecutor
-import ai.koog.prompt.executor.llms.openrouter.OpenRouterModels
-import ai.koog.prompt.executor.llms.openrouter.simpleOpenRouterExecutor
+import ai.koog.agents.core.agent.functionalStrategy
+import ai.koog.agents.core.dsl.extension.asAssistantMessage
+import ai.koog.agents.core.dsl.extension.requestLLM
+import ai.koog.prompt.executor.clients.openrouter.OpenRouterModels
+import ai.koog.prompt.executor.llms.all.simpleOpenRouterExecutor
+import ai.koog.prompt.executor.model.PromptExecutor
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.future.await
-import su.dunkan.reppo.dal.SettingsRepository
-import su.dunkan.reppo.dal.SettingKeys
 import org.koin.core.annotation.Single
+import su.dunkan.reppo.dal.SettingKeys
+import su.dunkan.reppo.dal.SettingsRepository
 
 /**
  * Component responsible for evaluating Discord messages for scam content using an LLM.
@@ -71,7 +71,7 @@ class MessageEvaluator(
         val executor = getOrCreateExecutor(apiKey)
 
         // Create the AI agent with functional strategy
-        val agent = AIAgent<String, String>(
+        val agent = _root_ide_package_.ai.koog.agents.core.agent.AIAgent<String, String>(
             systemPrompt = SYSTEM_PROMPT,
             promptExecutor = executor,
             llmModel = OpenRouterModels.GPT4o,
@@ -96,7 +96,7 @@ class MessageEvaluator(
             verdict = verdict,
             rawResponse = rawResponse,
             prompt = SYSTEM_PROMPT + "\n\nUser message: $prompt",
-            modelName = OpenRouterModels.GPT4o.name
+            modelName = OpenRouterModels.GPT4o.id
         )
     }
 
