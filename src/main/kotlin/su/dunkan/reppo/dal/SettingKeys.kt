@@ -11,12 +11,18 @@ package su.dunkan.reppo.dal
 object SettingKeys {
     /**
      * The AI model used for scam classification.
-     * Default value: "xiaomi/mimo-v2-flash:free"
+     * Default value: "gpt-4o-mini"
      *
      * Example values:
-     * - "xiaomi/mimo-v2-flash:free"
-     * - "gpt-4-turbo"
-     * - "claude-3-opus"
+     * - "gpt-4o"
+     * - "gpt-4o-mini"
+     * - "claude-3.5-sonnet"
+     * - "claude-3-haiku"
+     * - "llama-3.1-405b"
+     * - "llama-3.1-70b"
+     * - "llama-3.1-8b"
+     * - "mixtral-8x22b"
+     * - "mixtral-8x7b"
      */
     const val AI_MODEL: Long = 1L
 
@@ -40,4 +46,10 @@ object SettingKeys {
      * Note: Channel IDs are not encrypted as they are not considered sensitive data.
      */
     const val SHADOW_CHANNEL_ID: Long = 3L
+
+    /**
+     * The LLM model to use for message evaluation.
+     * This setting allows guilds to configure which model they want to use.
+     */
+    const val LLM_MODEL: Long = 4L
 }

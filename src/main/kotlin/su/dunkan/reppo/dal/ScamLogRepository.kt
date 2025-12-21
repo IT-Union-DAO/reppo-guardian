@@ -10,9 +10,8 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.core.annotation.Single
 import su.dunkan._database.tables.ScamLogTable
-import su.dunkan.reppo.util.hash.Sha256Util
-import kotlin.time.Instant
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /**
  * Repository for performing CRUD operations on the ScamLogTable.
@@ -61,7 +60,6 @@ class ScamLogRepository(
         val id: Int,
         val messageId: String,
         val channelId: String,
-        val userHash: String,
         val timestamp: Instant,
         val text: String,
         val attachments: String,
@@ -120,14 +118,12 @@ class ScamLogRepository(
      * @return The auto-generated ID of the inserted scam log entry
      */
     fun insertScamLog(scamLogData: ScamLogData): Int {
-        val userHash = Sha256Util.hash(scamLogData.userId)
 
         val insertedId = transaction(database) {
             // Insert the record
             val insertStatement = ScamLogTable.insert {
                 it[ScamLogTable.messageId] = scamLogData.messageId
                 it[ScamLogTable.channelId] = scamLogData.channelId
-                it[ScamLogTable.userHash] = userHash
                 it[ScamLogTable.timestamp] = scamLogData.timestamp
                 it[ScamLogTable.text] = scamLogData.text
                 it[ScamLogTable.attachments] = scamLogData.attachments
@@ -181,7 +177,6 @@ class ScamLogRepository(
                         id = row[ScamLogTable.id],
                         messageId = row[ScamLogTable.messageId],
                         channelId = row[ScamLogTable.channelId],
-                        userHash = row[ScamLogTable.userHash],
                         timestamp = row[ScamLogTable.timestamp],
                         text = row[ScamLogTable.text],
                         attachments = row[ScamLogTable.attachments],

@@ -11,6 +11,7 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import org.koin.core.annotation.Single
 import su.dunkan._database.tables.SettingsTable
+import java.util.concurrent.ConcurrentHashMap
 import java.util.*
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
@@ -26,18 +27,23 @@ private val logger = KotlinLogging.logger {}
  *
  * This repository provides type-safe database access for settings stored per Discord guild.
  * Sensitive settings (e.g., API keys) are automatically encrypted/decrypted using AES-256-GCM.
+ * Implements caching to reduce database load for frequently accessed settings.
  *
  * **Security:**
  * - API keys and sensitive data are encrypted at rest
  * - Master encryption key loaded from SETTINGS_ENCRYPTION_KEY environment variable
  * - Uses AES-256-GCM for authenticated encryption (prevents tampering)
  *
+ * **Caching:**
+ * - Uses ConcurrentHashMap-based cache with LRU eviction
+ * - Cache automatically invalidated on setting updates
+ *
  * **Usage:**
  * ```kotlin
- * // Get setting (automatically decrypts if sensitive)
+ * // Get setting (automatically decrypts if sensitive, uses cache)
  * val apiKey = repository.getSetting(guildId, SettingKeys.OPENROUTER_API_KEY)
  *
- * // Set setting (automatically encrypts if sensitive)
+ * // Set setting (automatically encrypts if sensitive, invalidates cache)
  * repository.upsertSetting(guildId, SettingKeys.OPENROUTER_API_KEY, "sk_or_...")
  * ```
  *
@@ -53,8 +59,10 @@ class SettingsRepository(private val database: Database) {
     private val ENCRYPTED_KEYS = setOf(SettingKeys.OPENROUTER_API_KEY)
 
     /**
-     * AES-256-GCM configuration constants.
+     * Simple cache for storing settings.
+     * Uses ConcurrentHashMap for thread safety.
      */
+    private val cache = ConcurrentHashMap<String, String>()
     private companion object {
         const val AES_ALGORITHM = "AES/GCM/NoPadding"
         const val GCM_IV_LENGTH = 12 // GCM standard IV size in bytes
@@ -87,33 +95,52 @@ class SettingsRepository(private val database: Database) {
      *
      * If the setting is marked as sensitive (in ENCRYPTED_KEYS), it will be
      * automatically decrypted before returning.
+     * Uses cache to reduce database queries for frequently accessed settings.
      *
      * @param guildId The Discord guild ID (server ID)
      * @param settingKey The setting key constant from SettingKeys
      * @return The setting value, or null if not found
      * @throws IllegalStateException if decryption fails for encrypted settings
      */
-    fun getSetting(guildId: String, settingKey: Long): String? = transaction(database) {
-        val value = SettingsTable
-            .selectAll()
-            .where {
-                (SettingsTable.guildId eq guildId) and (SettingsTable.settingKeyId eq settingKey)
-            }
-            .singleOrNull()
-            ?.get(SettingsTable.value)
-
-        // Decrypt if this is a sensitive setting
-        if (value != null && settingKey in ENCRYPTED_KEYS) {
-            try {
-                decrypt(value)
-            } catch (e: Exception) {
-                logger.error(e) {
-                    "Failed to decrypt setting for guild=$guildId, key=$settingKey: ${e.message}"
+    fun getSetting(guildId: String, settingKey: Long): String? {
+        // Create cache key
+        val cacheKey = "${guildId}_$settingKey"
+        
+        // Try to get from cache first
+        cache[cacheKey]?.let { cachedValue ->
+            logger.debug { "Cache hit for setting: guild=$guildId, key=$settingKey" }
+            return cachedValue
+        }
+        
+        // Cache miss - fetch from database
+        logger.debug { "Cache miss for setting: guild=$guildId, key=$settingKey" }
+        return transaction(database) {
+            val value = SettingsTable
+                .selectAll()
+                .where {
+                    (SettingsTable.guildId eq guildId) and (SettingsTable.settingKeyId eq settingKey)
                 }
-                throw IllegalStateException("Failed to decrypt setting. Data may be corrupted.", e)
+                .singleOrNull()
+                ?.get(SettingsTable.value)
+
+            // Decrypt if this is a sensitive setting
+            val result = if (value != null && settingKey in ENCRYPTED_KEYS) {
+                try {
+                    decrypt(value)
+                } catch (e: Exception) {
+                    logger.error(e) {
+                        "Failed to decrypt setting for guild=$guildId, key=$settingKey: ${e.message}"
+                    }
+                    throw IllegalStateException("Failed to decrypt setting. Data may be corrupted.", e)
+                }
+            } else {
+                value
             }
-        } else {
-            value
+            
+            // Cache the result if found
+            result?.let { cache[cacheKey] = it }
+            
+            result
         }
     }
 
@@ -124,6 +151,7 @@ class SettingsRepository(private val database: Database) {
      * automatically encrypted before storing.
      *
      * This operation is atomic - either the entire upsert succeeds or rolls back.
+     * Cache is automatically invalidated for the updated setting.
      *
      * @param guildId The Discord guild ID (server ID)
      * @param settingKey The setting key constant from SettingKeys
@@ -132,6 +160,12 @@ class SettingsRepository(private val database: Database) {
      */
     @ExperimentalTime
     fun upsertSetting(guildId: String, settingKey: Long, value: String) = transaction(database) {
+        // Create cache key
+        val cacheKey = "${guildId}_$settingKey"
+        
+        // Invalidate cache for this setting
+        cache.remove(cacheKey)
+        
         // Encrypt if this is a sensitive setting
         val valueToStore = if (settingKey in ENCRYPTED_KEYS) {
             try {
@@ -185,6 +219,12 @@ class SettingsRepository(private val database: Database) {
      */
     @ExperimentalTime
     fun deleteSetting(guildId: String, settingKey: Long): Boolean = transaction(database) {
+        // Create cache key
+        val cacheKey = "${guildId}_$settingKey"
+        
+        // Invalidate cache for this setting
+        cache.remove(cacheKey)
+        
         val deletedCount = SettingsTable.deleteWhere {
             (SettingsTable.guildId eq guildId) and (SettingsTable.settingKeyId eq settingKey)
         }

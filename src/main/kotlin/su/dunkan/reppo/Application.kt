@@ -11,6 +11,7 @@ import org.koin.fileProperties
 import org.koin.ksp.generated.*
 import org.koin.logger.slf4jLogger
 import org.koin.mp.KoinPlatform.getKoin
+import su.dunkan._database.tables.SettingCodesTable
 
 
 @Module
@@ -30,6 +31,10 @@ suspend fun runApp() {
         fileProperties("/app.properties")
         includes(KoinUserApplication.koinConfiguration())
     }
+    
+    // Seed default settings
+    SettingCodesTable.seedDefaultSettings()
+    
     val discordProcessor = getKoin().get<su.dunkan.reppo.discord.DiscordClient>()
     discordProcessor.initClient()
 }

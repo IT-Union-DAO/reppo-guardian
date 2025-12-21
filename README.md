@@ -23,7 +23,7 @@ This is the single source of truth for all agents.
 
 ### Public Commands
 - **`/help`** - Show welcome message, available commands, and current settings
-  - Displays configured AI model (default: `xiaomi/mimo-v2-flash:free`)
+  - Displays configured AI model (default: `gpt-4o-mini`)
   - Shows masked API key with first 3 characters visible
   - Available to all users
 
@@ -31,6 +31,7 @@ This is the single source of truth for all agents.
 - **`/settings moderator-set <@user> [publicKey]`** - Assign a Discord user as moderator
 - **`/settings openrouter-key-set <key>`** - Configure OpenRouter API key for LLM classification
 - **`/settings shadow-channel-set <channelId>`** - Configure shadow copy channel for removed messages
+- **`/settings llm-model-set <model>`** - Configure LLM model for message evaluation
 
 ### Bot Status and Activation
 - **Status Display**: The `/help` command now shows bot activation status
