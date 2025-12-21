@@ -87,7 +87,7 @@ class DiscordClient(
 
         // Register message command event listener - routes commands to appropriate handlers
         kord.on<MessageCommandInteractionCreateEvent> {
-            logger.debug { "Received message command event: ${this.interaction.command.name}" }
+            logger.debug { "Received message command event: ${this.interaction.invokedCommandName}" }
             // TODO: Implement message command chain processing
         }
 

@@ -96,35 +96,22 @@ class ScamLogRepository(
     )
 
     /**
-     * Updates human annotation fields for an existing scam log entry.
+     * Data class representing the data needed to insert a new scam log entry.
      *
-     * This method allows moderators to provide human annotations for
-     * messages that were automatically detected by the system.
-     *
-     * @param messageId The ID of the Discord message to update
-     * @param humanAnnotationData The human annotation data to store
-     * @return true if the update was successful, false if no matching record was found
+     * @property messageId The ID of the Discord message
+     * @property channelId The ID of the Discord channel where the message was posted
+     * @property userId The ID of the user who posted the message (will be hashed)
+     * @property timestamp The time when the original message was posted
+     * @property text The text content of the message
+     * @property attachments JSON array of attachment URLs or metadata
+     * @property llmPrompt The prompt sent to the LLM for evaluation
+     * @property llmRawResponse The raw response from the LLM
+     * @property llmVerdict The verdict from the LLM as a string (SCAM, SAFE, or UNSURE)
+     * @property actionTaken The action taken by the system (e.g., SHADOW_DELETE)
+     * @property modelName The name of the LLM model used for evaluation
      */
-    fun updateHumanAnnotations(messageId: String, humanAnnotationData: HumanAnnotationData): Boolean {
-        val updatedRows = transaction(database) {
-            ScamLogTable.update({ ScamLogTable.messageId eq messageId }) {
-                it[ScamLogTable.humanVerdict] = humanAnnotationData.humanVerdict
-                it[ScamLogTable.moderatorDiscordId] = humanAnnotationData.moderatorDiscordId
-                it[ScamLogTable.moderationTimestamp] = humanAnnotationData.moderationTimestamp
-                it[ScamLogTable.humanComment] = humanAnnotationData.humanComment
-                it[ScamLogTable.moderatorPublicKey] = humanAnnotationData.moderatorPublicKey
-            }
-        }
-
-        val success = updatedRows > 0
-        if (success) {
-            logger.debug { "Updated human annotations for message: $messageId" }
-        } else {
-            logger.warn { "No scam log entry found for message: $messageId" }
-        }
-
-        return success
-    }
+    @OptIn(ExperimentalTime::class)
+    data class ScamLogData(
         val messageId: String,
         val channelId: String,
         val userId: String,
@@ -230,5 +217,34 @@ class ScamLogRepository(
         logger.debug { "Retrieved ${result.size} scam log entries for channel: $channelId" }
 
         return result
+    }
+
+    /**
+     * Updates human annotations for a scam log entry.
+     *
+     * This method updates the human moderation data for a scam log entry
+     * that was previously inserted. It's used to record moderator verdicts.
+     *
+     * @param messageId The ID of the Discord message to update
+     * @param humanAnnotationData The human annotation data to store
+     * @return true if the update was successful, false if no matching entry was found
+     */
+    fun updateHumanAnnotations(
+        messageId: String,
+        humanAnnotationData: HumanAnnotationData
+    ): Boolean {
+        val updatedRows = transaction(database) {
+            ScamLogTable.update({ ScamLogTable.messageId eq messageId }) {
+                it[humanVerdict] = humanAnnotationData.humanVerdict
+                it[moderatorDiscordId] = humanAnnotationData.moderatorDiscordId
+                it[moderationTimestamp] = humanAnnotationData.moderationTimestamp
+                it[humanComment] = humanAnnotationData.humanComment
+                it[moderatorPublicKey] = humanAnnotationData.moderatorPublicKey
+            }
+        }
+
+        logger.debug { "Updated human annotations for message: $messageId, rows affected: $updatedRows" }
+
+        return updatedRows > 0
     }
 }

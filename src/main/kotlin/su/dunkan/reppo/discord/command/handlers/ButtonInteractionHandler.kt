@@ -1,12 +1,15 @@
 package su.dunkan.reppo.discord.command.handlers
 
-import dev.kord.core.behavior.interaction.response.EphemeralMessageInteractionResponse
+import dev.kord.core.behavior.interaction.respondEphemeral
 import dev.kord.core.entity.interaction.ButtonInteraction
 import dev.kord.core.event.interaction.ButtonInteractionCreateEvent
+import dev.kord.rest.builder.message.embed
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.dal.ScamLogRepository
-import java.time.Instant
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+import kotlin.time.TimeSource
 
 /**
  * ButtonInteractionHandler processes button interactions for SAFE/SCAM selections.
@@ -15,6 +18,7 @@ import java.time.Instant
  * updating the scam log with the human moderator's verdict.
  */
 @Single
+@OptIn(ExperimentalTime::class)
 class ButtonInteractionHandler(
     private val scamLogRepository: ScamLogRepository
 ) {
@@ -44,7 +48,7 @@ class ButtonInteractionHandler(
         val componentId = interaction.componentId
 
         // Validate permissions
-        val member = interaction.member ?: run {
+        val member = interaction.user.asMember(interaction.message.getGuild().id) ?: run {
             interaction.respondEphemeral { content = "This interaction can only be used in a guild." }
             return
         }
@@ -70,7 +74,7 @@ class ButtonInteractionHandler(
             humanAnnotationData = ScamLogRepository.HumanAnnotationData(
                 humanVerdict = verdict,
                 moderatorDiscordId = member.id.toString(),
-                moderationTimestamp = Instant.now()
+                moderationTimestamp = Clock.System.now()
             )
         )
 
@@ -79,8 +83,8 @@ class ButtonInteractionHandler(
             sendConfirmationResponse(interaction, verdict, messageId)
             logger.info { "Updated scam log for message $messageId with human verdict: $verdict by moderator ${member.id}" }
         } else {
-            interaction.respondEphemeral { 
-                content = "Failed to update scam log. The message may not have a corresponding log entry." 
+            interaction.respondEphemeral {
+                content = "Failed to update scam log. The message may not have a corresponding log entry."
             }
             logger.warn { "Failed to update scam log for message $messageId - no matching entry found" }
         }
@@ -117,7 +121,7 @@ class ButtonInteractionHandler(
                 description = "The message has been annotated with your verdict."
                 field("Message ID", messageId, true)
                 field("Your Verdict", verdict, true)
-                field("Timestamp", Instant.now().toString(), false)
+                field("Timestamp", TimeSource.Monotonic.markNow().elapsedNow().toString(), false)
             }
         }
     }

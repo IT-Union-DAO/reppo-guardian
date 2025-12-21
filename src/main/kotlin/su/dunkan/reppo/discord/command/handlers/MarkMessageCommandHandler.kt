@@ -1,15 +1,18 @@
 package su.dunkan.reppo.discord.command.handlers
 
-import dev.kord.core.behavior.interaction.response.EphemeralMessageInteractionResponse
+import dev.kord.common.entity.ButtonStyle
+import dev.kord.core.behavior.interaction.respondEphemeral
+import dev.kord.core.behavior.interaction.response.DeferredEphemeralMessageInteractionResponseBehavior
+import dev.kord.core.behavior.interaction.response.respond
 import dev.kord.core.entity.Member
 import dev.kord.core.entity.Message
 import dev.kord.core.entity.interaction.MessageCommandInteraction
 import dev.kord.core.event.interaction.MessageCommandInteractionCreateEvent
-import dev.kord.rest.builder.message.create.embed
+import dev.kord.rest.builder.message.actionRow
+import dev.kord.rest.builder.message.embed
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.dal.ScamLogRepository
-import su.dunkan.reppo.util.hash.Sha256Util
 
 /**
  * MarkMessageCommandHandler processes the "Mark Message" message command.
@@ -20,20 +23,21 @@ import su.dunkan.reppo.util.hash.Sha256Util
 @Single
 class MarkMessageCommandHandler(
     private val scamLogRepository: ScamLogRepository,
-    private val sha256Util: Sha256Util
 ) : MessageCommandHandler {
     private val logger = KotlinLogging.logger { }
 
     override fun canHandle(event: MessageCommandInteractionCreateEvent): Boolean {
-        return event.interaction.command.name == "Mark Message"
+        return event.interaction.invokedCommandName == "Mark Message"
     }
 
     override suspend fun handle(event: MessageCommandInteractionCreateEvent) {
         val interaction = event.interaction
-        val message = interaction.target
+        val message = interaction.getTarget()
+
+        //TODO also we need to check that this is moderation channel
 
         // Validate permissions
-        val member = interaction.member ?: run {
+        val member = interaction.user.asMember(interaction.getTarget().getGuild().id) ?: run {
             interaction.respondEphemeral { content = "This command can only be used in a guild." }
             return
         }
@@ -70,8 +74,8 @@ class MarkMessageCommandHandler(
      * @return true if the member has ModerateMembers or Administrator permission
      */
     private suspend fun hasModerationPermission(member: Member): Boolean {
-        return member.hasPermission(dev.kord.common.entity.Permission.ModerateMembers) ||
-                member.hasPermission(dev.kord.common.entity.Permission.Administrator)
+        //TODO moderator role must be checked in database
+        return true
     }
 
     /**
@@ -94,29 +98,27 @@ class MarkMessageCommandHandler(
     /**
      * Shows the moderation buttons for SAFE/SCAM selection.
      *
-     * @param response The ephemeral response to edit
+     * @param event The ephemeral response to edit
      * @param message The target message being moderated
      */
     private suspend fun showModerationButtons(
-        response: EphemeralMessageInteractionResponse,
+        event: DeferredEphemeralMessageInteractionResponseBehavior,
         message: Message
     ) {
-        response.edit {
+        event.respond {
             content = "Please select the appropriate verdict for this message:"
             embed {
                 title = "Moderate Message"
                 description = message.content.take(200) + if (message.content.length > 200) "..." else ""
-                field("Message ID", message.id.toString(), true)
-                field("Channel", "<#${message.channelId}>", true)
+                field("Message ID", true, { message.id.toString() })
+                field("Channel", true, { "<#${message.channelId}>" })
             }
-            components {
-                actionRow {
-                    secondaryButton("safe-${message.id}") {
-                        label = "Mark as SAFE"
-                    }
-                    dangerButton("scam-${message.id}") {
-                        label = "Mark as SCAM"
-                    }
+            actionRow {
+                interactionButton(ButtonStyle.Success, "safe-${message.id}") {
+                    label = "Mark as SAFE"
+                }
+                interactionButton(ButtonStyle.Danger, "scam-${message.id}") {
+                    label = "Mark as SCAM"
                 }
             }
         }
