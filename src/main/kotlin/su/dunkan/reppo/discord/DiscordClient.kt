@@ -3,7 +3,9 @@ package su.dunkan.reppo.discord
 import dev.kord.common.entity.InteractionType
 import dev.kord.core.Kord
 import dev.kord.core.event.guild.GuildCreateEvent
+import dev.kord.core.event.interaction.ButtonInteractionCreateEvent
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
+import dev.kord.core.event.interaction.MessageCommandInteractionCreateEvent
 import dev.kord.core.event.message.MessageCreateEvent
 import dev.kord.core.on
 import dev.kord.gateway.Intent
@@ -81,6 +83,18 @@ class DiscordClient(
         kord.on<ChatInputCommandInteractionCreateEvent> {
             logger.debug { "Received slash command event: ${this.interaction.command.rootName}" }
             slashCommandChain.processCommand(this)
+        }
+
+        // Register message command event listener - routes commands to appropriate handlers
+        kord.on<MessageCommandInteractionCreateEvent> {
+            logger.debug { "Received message command event: ${this.interaction.command.name}" }
+            // TODO: Implement message command chain processing
+        }
+
+        // Register button interaction event listener - handles SAFE/SCAM button clicks
+        kord.on<ButtonInteractionCreateEvent> {
+            logger.debug { "Received button interaction event: ${this.interaction.componentId}" }
+            // TODO: Implement button interaction processing
         }
 
         // Register guild create event listener - automatically registers commands on bot join

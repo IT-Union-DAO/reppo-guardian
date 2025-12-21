@@ -1,5 +1,6 @@
 package su.dunkan.reppo.discord.command
 
+import dev.kord.common.entity.ApplicationCommandType
 import dev.kord.common.entity.Permission
 import dev.kord.common.entity.Permissions
 import dev.kord.common.entity.Snowflake
@@ -37,6 +38,8 @@ class CommandRegistrar {
         registerHelpCommand(kord, guildId)
         // Register /settings command with subcommands
         registerSettingsCommand(kord, guildId)
+        // Register message commands
+        registerMessageCommands(kord, guildId)
 
         logger.info { "Successfully registered all commands for guild: $guildId" }
     }
@@ -120,5 +123,33 @@ class CommandRegistrar {
         }
 
         logger.info { "Registered /settings command with subcommands for guild: $guildId" }
+    }
+
+    /**
+     * Registers message commands for a guild.
+     *
+     * Command: "Mark Message"
+     * Description: Mark a shadow copied message as SAFE or SCAM
+     * Type: Message command (right-click context menu on messages)
+     *
+     * **Permission Requirements:**
+     * - Requires ModerateMembers permission
+     * - Command is hidden from users without appropriate permissions
+     *
+     * @param kord The Kord Discord client
+     * @param guildId The target guild ID
+     */
+    private suspend fun registerMessageCommands(kord: Kord, guildId: Snowflake) {
+        logger.debug { "Registering message commands for guild: $guildId" }
+
+        kord.createGuildMessageCommand(
+            guildId = guildId,
+            name = "Mark Message"
+        ) {
+            // Restrict to moderators only - hides from autocomplete for non-moderators
+            defaultMemberPermissions = Permissions(Permission.ModerateMembers)
+        }
+
+        logger.info { "Registered message commands for guild: $guildId" }
     }
 }
