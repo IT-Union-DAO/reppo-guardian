@@ -46,10 +46,4 @@ object SettingKeys {
      * Note: Channel IDs are not encrypted as they are not considered sensitive data.
      */
     const val SHADOW_CHANNEL_ID: Long = 3L
-
-    /**
-     * The LLM model to use for message evaluation.
-     * This setting allows guilds to configure which model they want to use.
-     */
-    const val LLM_MODEL: Long = 4L
 }

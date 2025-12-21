@@ -6,6 +6,10 @@ import dev.kord.core.event.guild.GuildCreateEvent
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
 import dev.kord.core.event.message.MessageCreateEvent
 import dev.kord.core.on
+import dev.kord.gateway.Intent
+import dev.kord.gateway.Intents
+import dev.kord.gateway.NON_PRIVILEGED
+import dev.kord.gateway.PrivilegedIntent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.*
 import kotlinx.coroutines.flow.toList
@@ -66,7 +70,10 @@ class DiscordClient(
         logger.info { "Logged in as ${self.username}#${self.discriminator}" }
         logger.info { "Discord event listeners registered. Client is ready." }
 
-        kord.login()
+        kord.login({
+            @OptIn(PrivilegedIntent::class)
+            intents = Intents.NON_PRIVILEGED + Intent.MessageContent
+        })
     }
 
     private fun registerHandlers(kord: Kord) {
@@ -101,7 +108,12 @@ class DiscordClient(
                 logger.debug { "Skipping bot interaction command: ${message.data.content}" }
                 return@on
             }
-            
+
+            if (message.data.content.isBlank()) {
+                logger.debug { "Skipping empty message from user: ${message.author?.username}" }
+                return@on
+            }
+
             // Skip if message is not in a guild (DMs)
             val guild = message.getGuildOrNull()
             if (guild == null) {
@@ -112,17 +124,15 @@ class DiscordClient(
             logger.debug { "Processing message: id=${message.id}, author=${message.author?.username}" }
 
             // Evaluate the message using the LLM
-            val evaluationResult = messageEvaluator.evaluate(guild.id.toString(), message.content)
+            val evaluationResult = messageEvaluator.evaluate(guild.id.toString(), message.data.content)
 
             // Check if the message was flagged as SCAM
             if (evaluationResult.verdict == ScamVerdict.SCAM) {
                 logger.info { "SCAM_REMOVED: message=${message.id}, channel=${message.channelId}, verdict=SCAM" }
+                shadowCopyHandler.createShadowCopy(kord, message, evaluationResult, guild.id.toString())
 
                 // Delete the original message from the channel
                 message.delete("Scam message detected and removed by Reppo Guardian")
-
-                // Create a shadow copy in the configured shadow channel
-                shadowCopyHandler.createShadowCopy(kord, message, evaluationResult, guild.id.toString())
             } else {
                 logger.debug { "Message evaluated as ${evaluationResult.verdict}, no action taken: id=${message.id}" }
             }

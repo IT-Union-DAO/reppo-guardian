@@ -31,15 +31,14 @@ object SettingCodesTable : Table("setting_types") {
         transaction {
             // Check if settings already exist
             val existingKeys = SettingCodesTable.selectAll().map { it[SettingCodesTable.key] }.toSet()
-            
+
             // Define default settings
             val defaultSettings = mapOf(
                 SettingKeys.AI_MODEL to "The AI model used for scam classification",
                 SettingKeys.OPENROUTER_API_KEY to "The OpenRouter API key for LLM classification",
-                SettingKeys.SHADOW_CHANNEL_ID to "The Discord channel ID for shadow copies of removed scam messages",
-                SettingKeys.LLM_MODEL to "The LLM model to use for message evaluation"
+                SettingKeys.SHADOW_CHANNEL_ID to "The Discord channel ID for shadow copies of removed scam messages"
             )
-            
+
             // Insert any missing default settings
             defaultSettings.forEach { (key, description) ->
                 if (key !in existingKeys) {

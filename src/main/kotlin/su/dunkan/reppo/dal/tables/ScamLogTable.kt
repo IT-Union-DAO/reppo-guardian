@@ -15,7 +15,6 @@ object ScamLogTable : Table("scam_logs") {
     val id = integer("id").autoIncrement()
     val messageId = varchar("message_id", 255)
     val channelId = varchar("channel_id", 255)
-    val userHash = varchar("user_hash", 64) // SHA256 hash
     val timestamp =
         instantMillis("timestamp").clientDefault { Clock.System.now() }
     val text = text("text")

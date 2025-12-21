@@ -34,7 +34,7 @@ class MessageEvaluator(
      * This prompt is sent to the LLM to establish its role and behavior.
      */
     private val SYSTEM_PROMPT = """
-        You are a Discord scam detection AI assistant.
+        You are a Discord scam detection AI assistant which recognizes Web3 scam messages..
         Your task is to analyze Discord messages and determine if they are scam/spam.
         
         Respond with ONLY ONE WORD:
@@ -44,6 +44,7 @@ class MessageEvaluator(
         
         Consider these scam indicators:
         - Suspicious links or shortened URLs
+        - DM for free giveaways
         - Fake giveaway announcements
         - Impersonation attempts
         - Urgent requests for personal information
@@ -74,7 +75,7 @@ class MessageEvaluator(
         val agent = _root_ide_package_.ai.koog.agents.core.agent.AIAgent<String, String>(
             systemPrompt = SYSTEM_PROMPT,
             promptExecutor = executor,
-            llmModel = OpenRouterModels.GPT4o,
+            llmModel = OpenRouterModels.Qwen2_5,
             strategy = functionalStrategy { input ->
                 val response = requestLLM(input)
                 response.asAssistantMessage().content
@@ -96,7 +97,7 @@ class MessageEvaluator(
             verdict = verdict,
             rawResponse = rawResponse,
             prompt = SYSTEM_PROMPT + "\n\nUser message: $prompt",
-            modelName = OpenRouterModels.GPT4o.id
+            modelName = OpenRouterModels.Qwen2_5.id
         )
     }
 

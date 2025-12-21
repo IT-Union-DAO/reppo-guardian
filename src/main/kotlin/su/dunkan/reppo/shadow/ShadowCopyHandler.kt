@@ -106,7 +106,6 @@ class ShadowCopyHandler(
         scamMessage: Message,
         evaluationResult: EvaluationResult
     ): Message = shadowChannel.createMessage() {
-        messageReference = scamMessage.id
         embed {
             title = "🚨 Scam Detected"
             description = if (scamMessage.content.length > 4000) {
@@ -121,7 +120,7 @@ class ShadowCopyHandler(
             }
 
             field {
-                name = "scamMessage ID"
+                name = "Message ID"
                 value = scamMessage.id.toString()
                 inline = true
             }
