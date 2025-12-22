@@ -11,6 +11,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.dal.ScamLogRepository
 import su.dunkan.reppo.permissions.PermissionEvaluator
+import su.dunkan.reppo.util.AppConstants
 import kotlin.time.Clock
 
 /**
@@ -114,7 +115,7 @@ class ButtonInteractionHandler(
             embed {
                 title = "Moderation Complete"
                 description = "The message has been annotated with your verdict."
-                field("Message ID", true, { messageId })
+                field(AppConstants.EMBED_MESSAGE_ID_FIELD, true, { messageId })
                 field("Your Verdict", true, { verdict })
                 field("Timestamp", false, { Clock.System.now().toString() })
             }

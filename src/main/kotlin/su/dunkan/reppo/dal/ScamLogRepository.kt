@@ -1,6 +1,7 @@
 package su.dunkan.reppo.dal
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -75,7 +76,31 @@ class ScamLogRepository(
         val moderatorPublicKey: String?,
         val moderatorDiscordId: String?,
         val moderationTimestamp: Instant?
-    )
+    ) {
+        companion object {
+            fun fromRow(row: ResultRow): ScamLogEntry {
+                return ScamLogEntry(
+                    id = row[ScamLogTable.id],
+                    messageId = row[ScamLogTable.messageId],
+                    channelId = row[ScamLogTable.channelId],
+                    timestamp = row[ScamLogTable.timestamp],
+                    text = row[ScamLogTable.text],
+                    attachments = row[ScamLogTable.attachments],
+                    llmPrompt = row[ScamLogTable.llmPrompt],
+                    llmRawResponse = row[ScamLogTable.llmRawResponse],
+                    llmVerdict = row[ScamLogTable.llmVerdict],
+                    actionTaken = row[ScamLogTable.actionTaken],
+                    actionTimestamp = row[ScamLogTable.actionTimestamp],
+                    modelName = row[ScamLogTable.modelName],
+                    humanVerdict = row[ScamLogTable.humanVerdict],
+                    humanComment = row[ScamLogTable.humanComment],
+                    moderatorPublicKey = row[ScamLogTable.moderatorPublicKey],
+                    moderatorDiscordId = row[ScamLogTable.moderatorDiscordId],
+                    moderationTimestamp = row[ScamLogTable.moderationTimestamp]
+                )
+            }
+        }
+    }
 
     /**
      * Data class representing the data needed to update human annotations.
@@ -191,32 +216,40 @@ class ScamLogRepository(
                 .where { ScamLogTable.channelId eq channelId }
                 .orderBy(ScamLogTable.timestamp, SortOrder.DESC)
                 .limit(limit)
-                .map { row ->
-                    ScamLogEntry(
-                        id = row[ScamLogTable.id],
-                        messageId = row[ScamLogTable.messageId],
-                        channelId = row[ScamLogTable.channelId],
-                        timestamp = row[ScamLogTable.timestamp],
-                        text = row[ScamLogTable.text],
-                        attachments = row[ScamLogTable.attachments],
-                        llmPrompt = row[ScamLogTable.llmPrompt],
-                        llmRawResponse = row[ScamLogTable.llmRawResponse],
-                        llmVerdict = row[ScamLogTable.llmVerdict],
-                        actionTaken = row[ScamLogTable.actionTaken],
-                        actionTimestamp = row[ScamLogTable.actionTimestamp],
-                        modelName = row[ScamLogTable.modelName],
-                        humanVerdict = row[ScamLogTable.humanVerdict],
-                        humanComment = row[ScamLogTable.humanComment],
-                        moderatorPublicKey = row[ScamLogTable.moderatorPublicKey],
-                        moderatorDiscordId = row[ScamLogTable.moderatorDiscordId],
-                        moderationTimestamp = row[ScamLogTable.moderationTimestamp]
-                    )
-                }
+                .map { row -> ScamLogEntry.fromRow(row) }
         }
 
         logger.debug { "Retrieved ${result.size} scam log entries for channel: $channelId" }
 
         return result
+    }
+
+    /**
+     * Updates human annotations for a scam log entry.
+     *
+     * This method updates the human moderation data for a scam log entry
+     * that was previously inserted. It's used to record moderator verdicts.
+     *
+     * @param messageId The ID of the Discord message to update
+     * @param humanAnnotationData The human annotation data to store
+     * @return true if the update was successful, false if no matching entry was found
+     */
+    /**
+     * Retrieves a scam log entry by its ID.
+     *
+     * @param messageId The ID of the scam log entry to retrieve
+     * @return The ScamLogEntry if found, null otherwise
+     */
+    fun getById(messageId: String): ScamLogEntry? {
+        return transaction(database) {
+            ScamLogTable.selectAll()
+                .where { ScamLogTable.messageId eq messageId }
+                .limit(1)
+                .map { row -> ScamLogEntry.fromRow(row) }
+                .singleOrNull()
+        }.also {
+            logger.debug { "Retrieved scam log entry by ID: $messageId, found: ${it != null}" }
+        }
     }
 
     /**

@@ -13,6 +13,8 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.dal.ScamLogRepository
 import su.dunkan.reppo.permissions.PermissionEvaluator
+import su.dunkan.reppo.util.AppConstants
+import su.dunkan.reppo.util.extractEmbeddedMessageId
 
 /**
  * MarkMessageCommandHandler processes the "Mark Message" message command.
@@ -26,6 +28,7 @@ class MarkMessageCommandHandler(
     private val permissionEvaluator: PermissionEvaluator,
 ) : MessageCommandHandler {
     private val logger = KotlinLogging.logger { }
+
 
     override fun canHandle(event: MessageCommandInteractionCreateEvent): Boolean {
         return event.interaction.invokedCommandName == "Mark Message"
@@ -49,12 +52,8 @@ class MarkMessageCommandHandler(
             return
         }
 
-        // Validate that this message has a corresponding scam log entry
-        val scamLogEntry = scamLogRepository.getScamLogs(message.channelId.toString()).find {
-            it.messageId == message.id.toString()
-        }
-
-        if (scamLogEntry == null) {
+        // Validate that this message embed has a corresponding scam log entry
+        val scamLogEntry = message.extractEmbeddedMessageId()?.let { scamLogRepository.getById(it) } ?: run {
             interaction.respondEphemeral {
                 content = "This message doesn't have a corresponding scam log entry."
                 embed {
@@ -69,7 +68,6 @@ class MarkMessageCommandHandler(
         presentModerationOptions(interaction, message)
     }
 
-    
 
     /**
      * Presents SAFE/SCAM moderation options to the moderator.
@@ -98,19 +96,20 @@ class MarkMessageCommandHandler(
         event: DeferredEphemeralMessageInteractionResponseBehavior,
         message: Message
     ) {
+        val scamLogEntryId = message.extractEmbeddedMessageId() ?: return
         event.respond {
             content = "Please select the appropriate verdict for this message:"
             embed {
                 title = "Moderate Message"
                 description = message.content.take(200) + if (message.content.length > 200) "..." else ""
-                field("Message ID", true, { message.id.toString() })
+                field(AppConstants.EMBED_MESSAGE_ID_FIELD, true, { scamLogEntryId })
                 field("Channel", true, { "<#${message.channelId}>" })
             }
             actionRow {
-                interactionButton(ButtonStyle.Success, "safe-${message.id}") {
+                interactionButton(ButtonStyle.Success, "safe-${scamLogEntryId}") {
                     label = "Mark as SAFE"
                 }
-                interactionButton(ButtonStyle.Danger, "scam-${message.id}") {
+                interactionButton(ButtonStyle.Danger, "scam-${scamLogEntryId}") {
                     label = "Mark as SCAM"
                 }
             }

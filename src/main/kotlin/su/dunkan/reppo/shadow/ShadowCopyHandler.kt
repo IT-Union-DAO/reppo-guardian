@@ -14,6 +14,7 @@ import su.dunkan.reppo.dal.SettingKeys
 import su.dunkan.reppo.dal.SettingsRepository
 import su.dunkan.reppo.evaluation.EvaluationResult
 import su.dunkan.reppo.evaluation.ScamVerdict
+import su.dunkan.reppo.util.AppConstants
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -120,7 +121,7 @@ class ShadowCopyHandler(
             }
 
             field {
-                name = "Message ID"
+                name = AppConstants.EMBED_MESSAGE_ID_FIELD
                 value = scamMessage.id.toString()
                 inline = true
             }
