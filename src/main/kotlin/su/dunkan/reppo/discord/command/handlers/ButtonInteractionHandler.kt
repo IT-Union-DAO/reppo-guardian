@@ -1,15 +1,17 @@
 package su.dunkan.reppo.discord.command.handlers
 
 import dev.kord.core.behavior.interaction.respondEphemeral
+import dev.kord.core.behavior.interaction.response.DeferredEphemeralMessageInteractionResponseBehavior
+import dev.kord.core.behavior.interaction.response.respond
 import dev.kord.core.entity.interaction.ButtonInteraction
 import dev.kord.core.event.interaction.ButtonInteractionCreateEvent
 import dev.kord.rest.builder.message.embed
+import dev.kord.common.Color
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.dal.ScamLogRepository
+import su.dunkan.reppo.permissions.PermissionEvaluator
 import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
-import kotlin.time.TimeSource
 
 /**
  * ButtonInteractionHandler processes button interactions for SAFE/SCAM selections.
@@ -18,9 +20,10 @@ import kotlin.time.TimeSource
  * updating the scam log with the human moderator's verdict.
  */
 @Single
-@OptIn(ExperimentalTime::class)
+@OptIn(kotlin.time.ExperimentalTime::class)
 class ButtonInteractionHandler(
-    private val scamLogRepository: ScamLogRepository
+    private val scamLogRepository: ScamLogRepository,
+    private val permissionEvaluator: PermissionEvaluator
 ) {
     private val logger = KotlinLogging.logger { }
 
@@ -53,7 +56,8 @@ class ButtonInteractionHandler(
             return
         }
 
-        if (!hasModerationPermission(member)) {
+        val permissionContext = permissionEvaluator.evaluatePermissions(member)
+        if (!permissionContext.isAdmin() && !permissionContext.isModerator()) {
             interaction.respondEphemeral { content = "You don't have permission to use this interaction." }
             return
         }
@@ -90,16 +94,7 @@ class ButtonInteractionHandler(
         }
     }
 
-    /**
-     * Checks if a member has moderation permissions.
-     *
-     * @param member The guild member to check
-     * @return true if the member has ModerateMembers or Administrator permission
-     */
-    private suspend fun hasModerationPermission(member: dev.kord.core.entity.Member): Boolean {
-        return member.hasPermission(dev.kord.common.entity.Permission.ModerateMembers) ||
-                member.hasPermission(dev.kord.common.entity.Permission.Administrator)
-    }
+    
 
     /**
      * Sends a confirmation response to the moderator.
@@ -114,14 +109,14 @@ class ButtonInteractionHandler(
         messageId: String
     ) {
         val response = interaction.deferEphemeralResponse()
-        response.edit {
+        response.respond {
             content = "Message marked as **$verdict** successfully!"
             embed {
                 title = "Moderation Complete"
                 description = "The message has been annotated with your verdict."
-                field("Message ID", messageId, true)
-                field("Your Verdict", verdict, true)
-                field("Timestamp", TimeSource.Monotonic.markNow().elapsedNow().toString(), false)
+                field("Message ID", true, { messageId })
+                field("Your Verdict", true, { verdict })
+                field("Timestamp", false, { Clock.System.now().toString() })
             }
         }
     }

@@ -1,0 +1,37 @@
+package su.dunkan.reppo.permissions.handler
+
+import dev.kord.core.entity.Member
+import io.github.oshai.kotlinlogging.KotlinLogging
+import org.koin.core.annotation.Single
+import su.dunkan.reppo.dal.ManagerRepository
+import su.dunkan.reppo.permissions.MemberPermissionContext
+import su.dunkan.reppo.permissions.UserPermission
+
+/**
+ * Permission evaluation handler for checking database-stored moderator status.
+ *
+ * This handler checks if a member is registered as a moderator in the database
+ * and updates the permission context accordingly.
+ */
+@Single
+class ModeratorPermissionHandler(
+    private val managerRepository: ManagerRepository
+) : PermissionEvaluationHandler {
+    private val logger = KotlinLogging.logger { }
+
+    override fun getHandledPermission(): UserPermission = UserPermission.MODERATOR
+
+    override suspend fun handleEvaluation(
+        context: MemberPermissionContext,
+        member: Member
+    ): MemberPermissionContext {
+        return try {
+            val isModerator = managerRepository.getManagers(context.guildId)
+                .any { it.userId == member.id.toString() }
+            context.withPermission(UserPermission.MODERATOR, isModerator)
+        } catch (e: Exception) {
+            logger.warn(e) { "Failed to check moderator status for user ${member.id} in guild ${member.guildId}" }
+            context.withPermission(UserPermission.MODERATOR, false)
+        }
+    }
+}

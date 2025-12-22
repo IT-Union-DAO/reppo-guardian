@@ -4,7 +4,6 @@ import dev.kord.common.entity.ButtonStyle
 import dev.kord.core.behavior.interaction.respondEphemeral
 import dev.kord.core.behavior.interaction.response.DeferredEphemeralMessageInteractionResponseBehavior
 import dev.kord.core.behavior.interaction.response.respond
-import dev.kord.core.entity.Member
 import dev.kord.core.entity.Message
 import dev.kord.core.entity.interaction.MessageCommandInteraction
 import dev.kord.core.event.interaction.MessageCommandInteractionCreateEvent
@@ -13,6 +12,7 @@ import dev.kord.rest.builder.message.embed
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.dal.ScamLogRepository
+import su.dunkan.reppo.permissions.PermissionEvaluator
 
 /**
  * MarkMessageCommandHandler processes the "Mark Message" message command.
@@ -23,6 +23,7 @@ import su.dunkan.reppo.dal.ScamLogRepository
 @Single
 class MarkMessageCommandHandler(
     private val scamLogRepository: ScamLogRepository,
+    private val permissionEvaluator: PermissionEvaluator,
 ) : MessageCommandHandler {
     private val logger = KotlinLogging.logger { }
 
@@ -42,7 +43,8 @@ class MarkMessageCommandHandler(
             return
         }
 
-        if (!hasModerationPermission(member)) {
+        val permissionContext = permissionEvaluator.evaluatePermissions(member)
+        if (!permissionContext.isAdmin() && !permissionContext.isModerator()) {
             interaction.respondEphemeral { content = "You don't have permission to use this command." }
             return
         }
@@ -67,16 +69,7 @@ class MarkMessageCommandHandler(
         presentModerationOptions(interaction, message)
     }
 
-    /**
-     * Checks if a member has moderation permissions.
-     *
-     * @param member The guild member to check
-     * @return true if the member has ModerateMembers or Administrator permission
-     */
-    private suspend fun hasModerationPermission(member: Member): Boolean {
-        //TODO moderator role must be checked in database
-        return true
-    }
+    
 
     /**
      * Presents SAFE/SCAM moderation options to the moderator.

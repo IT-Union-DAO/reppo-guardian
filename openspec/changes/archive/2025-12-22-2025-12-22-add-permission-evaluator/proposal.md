@@ -18,8 +18,13 @@ This change introduces a new PermissionEvaluator component that:
 - Checks both Discord permissions (Administrator) and database-stored moderator status
 - Caches permission evaluation results to improve performance
 - Provides convenience methods like isAdmin() and isModerator() on the evaluation context
+- Is configurable with a default cache TTL of 5 minutes
 
 The change affects:
 - Discord command handlers that need to check user permissions
 - Database access patterns for moderator verification
 - Caching strategy for permission data
+
+## Implementation Status
+
+✅ Completed - All components implemented and integrated

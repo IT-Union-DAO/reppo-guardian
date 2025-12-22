@@ -45,6 +45,20 @@ class ApplicationConfig {
         val initCommands: Boolean? = this.getKoin().getProperty("discord.init-commands", "false").toBoolean()
     }
 
+    /**
+     * Permission evaluator configuration properties.
+     *
+     * Properties:
+     * - cacheTtlMinutes: Time-to-live for permission cache in minutes (Default: 5)
+     */
+    @Single
+    class PermissionConfig : KoinComponent {
+        // Time-to-live for permission cache in minutes
+        // Set in application.yaml under: permission.cache-ttl-minutes: 5
+        // Default: 5 minutes
+        val cacheTtlMinutes: Long = this.getKoin().getProperty("permission.cache-ttl-minutes", "5").toLong()
+    }
+
 
 }
 

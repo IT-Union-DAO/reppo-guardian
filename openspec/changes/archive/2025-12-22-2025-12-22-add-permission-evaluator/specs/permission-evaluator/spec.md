@@ -8,6 +8,7 @@ The system SHALL provide a `PermissionEvaluator` component that evaluates user p
 - Use a chain of `PermissionEvaluationHandler` instances to evaluate permissions
 - Cache evaluation results to improve performance
 - Be implemented as a `@Single` Koin component
+- Use a configurable cache TTL (default: 5 minutes)
 
 #### Scenario: System evaluates member permissions
 - **WHEN** a handler requests permission evaluation for a Discord member
@@ -112,6 +113,7 @@ The system SHALL cache MemberPermissionContext objects to improve performance fo
 - Use a time-based eviction strategy
 - Store contexts with a key based on guild ID and user ID
 - Automatically invalidate stale entries
+- Use a configurable time-to-live (default: 5 minutes)
 
 #### Scenario: System caches permission context
 - **WHEN** a MemberPermissionContext is created for a member
@@ -124,3 +126,20 @@ The system SHALL cache MemberPermissionContext objects to improve performance fo
 - **THEN** the system SHALL automatically remove it from the cache
 - **AND** the next request SHALL create a new context
 - **AND** the new context SHALL be cached for future requests
+
+---
+
+### Requirement: Permission Configuration
+The system SHALL provide configuration options for permission evaluation. The configuration SHALL:
+- Allow setting the cache TTL in minutes
+- Use reasonable defaults when not configured
+- Be accessible through the Koin dependency injection system
+
+#### Scenario: System uses default cache TTL
+- **WHEN** no cache TTL is configured
+- **THEN** the system SHALL use a default value of 5 minutes
+
+#### Scenario: System uses configured cache TTL
+- **WHEN** a cache TTL is configured in application properties
+- **THEN** the system SHALL use the configured value
+- **AND** apply it to permission caching
