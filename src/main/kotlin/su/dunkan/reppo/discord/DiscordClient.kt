@@ -1,7 +1,7 @@
 package su.dunkan.reppo.discord
 
-import dev.kord.common.entity.InteractionType
 import dev.kord.core.Kord
+import dev.kord.core.event.Event
 import dev.kord.core.event.guild.GuildCreateEvent
 import dev.kord.core.event.interaction.ButtonInteractionCreateEvent
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
@@ -17,11 +17,7 @@ import io.ktor.client.*
 import kotlinx.coroutines.flow.toList
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.config.ApplicationConfig
-import su.dunkan.reppo.discord.command.CommandRegistrar
-import su.dunkan.reppo.discord.command.handlers.SlashCommandChain
-import su.dunkan.reppo.evaluation.MessageEvaluator
-import su.dunkan.reppo.evaluation.ScamVerdict
-import su.dunkan.reppo.shadow.ShadowCopyHandler
+import su.dunkan.reppo.discord.strategy.ProcessingStrategy
 
 private val logger = KotlinLogging.logger { }
 
@@ -30,27 +26,26 @@ private val logger = KotlinLogging.logger { }
  *
  * This is a singleton component (@Single scope) that:
  * - Initializes the Kord Discord client on startup
- * - Registers event listeners for Discord events (slash commands, guild events, etc.)
+ * - Registers event listeners for Discord events using ProcessingStrategy implementations
  * - Automatically registers slash commands when the bot joins a guild (via GuildCreateEvent)
  * - Manages graceful shutdown of the Discord connection
  *
- * The client is instantiated by Koin during application startup.
- * Initialize it by calling [initClient] from the Application module with the Ktor Application context.
+ * The client uses the Strategy pattern to delegate event processing to dedicated implementations.
+ * Each Discord event type (slash commands, message commands, button interactions, etc.) is handled
+ * by a specific ProcessingStrategy implementation.
  *
- * Command Registration Flow:
- * 1. Bot is invited to a guild
- * 2. Discord sends GuildCreateEvent
- * 3. DiscordClient receives event and checks discord.init-commands flag
- * 4. If enabled, invokes CommandRegistrar to register all slash commands for the guild
- * 5. Commands appear in guild's slash command menu immediately
+ * The client is instantiated by Koin during application startup.
+ * Initialize it by calling [initClient] from the Application module.
+ *
+ * Event Processing Flow:
+ * 1. Discord sends an event (e.g., slash command, message create, etc.)
+ * 2. DiscordClient receives the event and routes it to the appropriate ProcessingStrategy
+ * 3. The strategy processes the event and performs the necessary actions
  */
 @Single
 class DiscordClient(
     private val discordProperties: ApplicationConfig.DiscordProperties,
-    private val slashCommandChain: SlashCommandChain,
-    private val commandRegistrar: CommandRegistrar,
-    private val messageEvaluator: MessageEvaluator,
-    private val shadowCopyHandler: ShadowCopyHandler,
+    private val processingStrategies: List<ProcessingStrategy<out Event>>,
     val client: HttpClient
 ) {
 
@@ -79,76 +74,58 @@ class DiscordClient(
     }
 
     private fun registerHandlers(kord: Kord) {
-        // Register slash command event listener - routes commands to appropriate handlers
-        kord.on<ChatInputCommandInteractionCreateEvent> {
-            logger.debug { "Received slash command event: ${this.interaction.command.rootName}" }
-            slashCommandChain.processCommand(this)
-        }
-
-        // Register message command event listener - routes commands to appropriate handlers
-        kord.on<MessageCommandInteractionCreateEvent> {
-            logger.debug { "Received message command event: ${this.interaction.invokedCommandName}" }
-            // TODO: Implement message command chain processing
-        }
-
-        // Register button interaction event listener - handles SAFE/SCAM button clicks
-        kord.on<ButtonInteractionCreateEvent> {
-            logger.debug { "Received button interaction event: ${this.interaction.componentId}" }
-            // TODO: Implement button interaction processing
-        }
-
-        // Register guild create event listener - automatically registers commands on bot join
-        kord.on<GuildCreateEvent> {
-            logger.info { "Bot joined guild: ${this.guild.name} (ID: ${this.guild.id})" }
-
-            // Check if command registration is enabled
-            if (discordProperties.initCommands == true) {
-                logger.debug { "Registering slash commands for guild: ${this.guild.id}" }
-                commandRegistrar.registerCommands(kord, this.guild.id)
-            } else {
-                logger.debug { "Command registration disabled (discord.init-commands=false). Skipping registration for guild: ${this.guild.id}" }
+        // Register slash command event listener
+        val slashCommandStrategy = processingStrategies.find { it::class.java.simpleName == "SlashCommandProcessingStrategy" }
+        if (slashCommandStrategy != null) {
+            kord.on<dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent> {
+                @Suppress("UNCHECKED_CAST")
+                val strategy = slashCommandStrategy as ProcessingStrategy<ChatInputCommandInteractionCreateEvent>
+                logger.debug { "Processing slash command event: ${this.interaction.command.rootName}" }
+                strategy.process(this)
             }
         }
 
-        // Register message create event listener for scam detection
-        kord.on<MessageCreateEvent> {
-            // Skip if message is from a bot (including this bot) to avoid loops
-            if (message.author?.isBot == true) {
-                logger.debug { "Skipping message from bot: ${message.author?.username}" }
-                return@on
+        // Register message command event listener
+        val messageCommandStrategy = processingStrategies.find { it::class.java.simpleName == "MessageCommandProcessingStrategy" }
+        if (messageCommandStrategy != null) {
+            kord.on<dev.kord.core.event.interaction.MessageCommandInteractionCreateEvent> {
+                @Suppress("UNCHECKED_CAST")
+                val strategy = messageCommandStrategy as ProcessingStrategy<MessageCommandInteractionCreateEvent>
+                logger.debug { "Processing message command event: ${this.interaction.invokedCommandName}" }
+                strategy.process(this)
             }
+        }
 
-            if (message.interaction?.data?.type == InteractionType.ApplicationCommand) {
-                logger.debug { "Skipping bot interaction command: ${message.data.content}" }
-                return@on
+        // Register button interaction event listener
+        val buttonInteractionStrategy = processingStrategies.find { it::class.java.simpleName == "ButtonInteractionProcessingStrategy" }
+        if (buttonInteractionStrategy != null) {
+            kord.on<dev.kord.core.event.interaction.ButtonInteractionCreateEvent> {
+                @Suppress("UNCHECKED_CAST")
+                val strategy = buttonInteractionStrategy as ProcessingStrategy<ButtonInteractionCreateEvent>
+                logger.debug { "Processing button interaction event: ${this.interaction.componentId}" }
+                strategy.process(this)
             }
+        }
 
-            if (message.data.content.isBlank()) {
-                logger.debug { "Skipping empty message from user: ${message.author?.username}" }
-                return@on
+        // Register guild create event listener
+        val guildCreateStrategy = processingStrategies.find { it::class.java.simpleName == "GuildCreateProcessingStrategy" }
+        if (guildCreateStrategy != null) {
+            kord.on<dev.kord.core.event.guild.GuildCreateEvent> {
+                @Suppress("UNCHECKED_CAST")
+                val strategy = guildCreateStrategy as ProcessingStrategy<GuildCreateEvent>
+                logger.debug { "Processing guild create event: ${this.guild.name}" }
+                strategy.process(this)
             }
+        }
 
-            // Skip if message is not in a guild (DMs)
-            val guild = message.getGuildOrNull()
-            if (guild == null) {
-                logger.debug { "Skipping DM message from ${message.author?.username}" }
-                return@on
-            }
-
-            logger.debug { "Processing message: id=${message.id}, author=${message.author?.username}" }
-
-            // Evaluate the message using the LLM
-            val evaluationResult = messageEvaluator.evaluate(guild.id.toString(), message.data.content)
-
-            // Check if the message was flagged as SCAM
-            if (evaluationResult.verdict == ScamVerdict.SCAM) {
-                logger.info { "SCAM_REMOVED: message=${message.id}, channel=${message.channelId}, verdict=SCAM" }
-                shadowCopyHandler.createShadowCopy(kord, message, evaluationResult, guild.id.toString())
-
-                // Delete the original message from the channel
-                message.delete("Scam message detected and removed by Reppo Guardian")
-            } else {
-                logger.debug { "Message evaluated as ${evaluationResult.verdict}, no action taken: id=${message.id}" }
+        // Register message create event listener
+        val messageCreateStrategy = processingStrategies.find { it::class.java.simpleName == "MessageCreateProcessingStrategy" }
+        if (messageCreateStrategy != null) {
+            kord.on<dev.kord.core.event.message.MessageCreateEvent> {
+                @Suppress("UNCHECKED_CAST")
+                val strategy = messageCreateStrategy as ProcessingStrategy<MessageCreateEvent>
+                logger.debug { "Processing message create event: ${this.message.id}" }
+                strategy.process(this)
             }
         }
     }

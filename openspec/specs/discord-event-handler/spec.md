@@ -1,16 +1,19 @@
 # discord-event-handler Specification
 
 ## Purpose
-TBD - created by archiving change add-discord-event-handler. Update Purpose after archive.
-## Requirements
-### Requirement: Discord Event Processor Initialization
-The system SHALL provide a `@Single` Koin-managed Discord event processor component that initializes and manages the Kord Discord client lifecycle during application startup. The processor MUST establish connection to Discord and maintain event listeners throughout the application runtime.
+The discord-event-handler specification defines how the Reppo Guardian bot processes Discord events using a strategy pattern approach. This includes handling slash commands, message commands, button interactions, and other Discord events through dedicated ProcessingStrategy implementations that encapsulate event-specific logic.
+
+## MODIFIED Requirements
+
+### Requirement: Discord Event Processor with Strategy Pattern
+The system SHALL provide a `@Single` Koin-managed Discord event processor component that initializes and manages the Kord Discord client lifecycle during application startup. The processor MUST establish connection to Discord and maintain event listeners throughout the application runtime. Event handling SHALL be delegated to ProcessingStrategy implementations.
 
 #### Scenario: Application startup with Discord connection
 - **WHEN** the application starts
 - **THEN** the Discord event processor is instantiated as a singleton
 - **AND** a Kord client is created and authenticated using the configured Discord bot token
 - **AND** event listeners are registered for Discord events
+- **AND** ProcessingStrategy implementations are injected for each event type
 
 #### Scenario: Graceful shutdown
 - **WHEN** the application shuts down
@@ -19,9 +22,28 @@ The system SHALL provide a `@Single` Koin-managed Discord event processor compon
 
 ---
 
-### Requirement: Slash Command Handler Chain
-The system SHALL implement a chain of responsibility pattern for processing Discord slash commands. Each handler in the chain SHALL:
-- Receive a slash command event
+### Requirement: Processing Strategy Interface
+The system SHALL define a ProcessingStrategy interface that encapsulates event handling logic. Each strategy SHALL:
+- Implement canHandle method to determine if it can process an event
+- Implement process method to handle the event asynchronously
+- Support all Discord event types (slash commands, message commands, button interactions, etc.)
+
+#### Scenario: Strategy pattern implementation
+- **WHEN** a Discord event is received
+- **THEN** the appropriate ProcessingStrategy is selected based on event type
+- **AND** the strategy's canHandle method is called to verify compatibility
+- **AND** the strategy's process method is called to handle the event
+
+#### Scenario: Extensible strategy pattern
+- **WHEN** new Discord event types are added
+- **THEN** new ProcessingStrategy implementations can be created
+- **AND** registered with the DiscordClient without modifying existing code
+
+---
+
+### Requirement: Message Command Handler Chain
+The system SHALL implement a chain of responsibility pattern for processing Discord message commands. Each handler in the chain SHALL:
+- Receive a message command event
 - Decide whether to handle it (based on command name/type)
 - Either process it and terminate the chain, or pass it to the next handler
 - Support asynchronous processing via Kotlin coroutines
@@ -29,91 +51,92 @@ The system SHALL implement a chain of responsibility pattern for processing Disc
 The chain SHALL be extensible, allowing new handlers to be registered without modifying existing code.
 
 #### Scenario: Command routing through chain
-- **WHEN** a slash command is received from Discord
+- **WHEN** a message command is received from Discord
 - **THEN** the command event is passed to the first handler in the chain
 - **AND** handlers are invoked in sequence until one handles the command
 - **AND** the command response is sent to Discord
 
 #### Scenario: Unknown command handling
-- **WHEN** a slash command is received that no handler recognizes
+- **WHEN** a message command is received that no handler recognizes
 - **THEN** all handlers in the chain are consulted
-- **AND** if no handler handles it, a default "unknown command" response is sent
+- **AND** if no handler handles it, a default response is sent
 
 ---
 
-### Requirement: Help Command Handler
-The system SHALL provide a `/help` slash command handler that responds with "Hello World" to the user. This handler MUST:
-- Be registered in the slash command handler chain
-- Respond immediately when the user executes `/help`
-- Be the first handler in the chain for testing purposes
+### Requirement: Button Interaction Handler
+The system SHALL process Discord button interaction events. The handler SHALL:
+- Receive button interaction events
+- Validate user permissions for moderator actions
+- Process SAFE/SCAM button clicks for message moderation
+- Update scam logs with human annotations
+- Send confirmation responses to moderators
 
-#### Scenario: User executes /help command
-- **WHEN** a user executes `/help` in Discord
-- **THEN** the help command handler processes the event
-- **AND** a response containing "Hello World" is sent to the user
-- **AND** the message is visible in the Discord channel
+#### Scenario: Button interaction processing
+- **WHEN** a moderator clicks a SAFE/SCAM button
+- **THEN** the button interaction handler processes the event
+- **AND** validates the moderator's permissions
+- **AND** updates the scam log with human annotations
+- **AND** sends a confirmation response to the moderator
 
-#### Scenario: Help command execution succeeds
-- **WHEN** the help handler processes the command
-- **THEN** the response is successfully sent within Discord's timeout (3 seconds)
-- **AND** no errors occur during message sending
-
----
-
-### Requirement: Koin Dependency Injection Integration
-The system SHALL integrate Discord event handlers with Koin dependency injection. All event-related components (processor, handlers, command chain) MUST be managed by Koin with appropriate scopes and lifecycle management.
-
-#### Scenario: Single Koin component for processor
-- **WHEN** the application starts
-- **THEN** the Discord event processor is created as a `@Single` scope component
-- **AND** only one instance exists throughout the application lifetime
-
-#### Scenario: Handler chain components managed by Koin
-- **WHEN** the application initializes Koin
-- **THEN** all slash command handlers are registered as beans
-- **AND** they are injected into the command chain processor
-- **AND** dependencies between handlers are resolved correctly
+#### Scenario: Permission validation
+- **WHEN** a non-moderator attempts to click a moderation button
+- **THEN** the handler validates permissions
+- **AND** rejects the interaction with an appropriate error message
 
 ---
 
-### Requirement: Asynchronous Event Processing
-The system SHALL process Discord events asynchronously using Kotlin coroutines. Event handlers MUST:
+### Requirement: Asynchronous Event Processing with Strategies
+The system SHALL process Discord events asynchronously using Kotlin coroutines. ProcessingStrategy implementations MUST:
 - Be non-blocking
 - Support suspension functions for Discord API calls
 - Not block the main Discord event listener thread
+- Delegate logging and execution to the strategy implementation
 
 #### Scenario: Non-blocking event processing
-- **WHEN** a slash command event is received
-- **THEN** the handler processes it asynchronously via coroutines
+- **WHEN** a Discord event is received
+- **THEN** the appropriate ProcessingStrategy processes it asynchronously via coroutines
 - **AND** the event listener thread is not blocked
 - **AND** multiple events can be processed concurrently
+- **AND** logging is handled by the strategy implementation
 
 ---
 
-### Requirement: Configuration Integration
-The system SHALL integrate with existing YAML configuration (application.yaml) to retrieve the Discord bot token. The event processor MUST read the token from configuration during initialization.
-
-#### Scenario: Token loaded from application.yaml
-- **WHEN** the Discord event processor initializes
-- **THEN** it reads the Discord bot token from application.yaml
-- **AND** uses the token to authenticate with Discord
-- **AND** fails gracefully if the token is missing or invalid
-
----
-
-### Requirement: Message command event handling
-The system SHALL listen for and process Discord message command interaction events in addition to slash command events.
+### Requirement: Message command event handling implementation
+The system SHALL listen for and process Discord message command interaction events. The implementation SHALL:
+- Route message command events to the MessageCommandProcessingStrategy
+- Implement the previously missing message command chain processing
+- Integrate with existing MessageCommandHandler chain
 
 #### Scenario: System receives message command interaction event
 - **WHEN** a user right-clicks a message and selects a message command
-- **THEN** Discord sends the GuildMessageCommandInteractionCreateEvent
-- **AND** the system SHALL route the event to the message command handler chain
-- **AND** process the command according to its implementation
+- **THEN** Discord sends the MessageCommandInteractionCreateEvent
+- **AND** the MessageCommandProcessingStrategy SHALL process the event
+- **AND** route it to the appropriate handler in the message command chain
 
-#### Scenario: Event handler integrates with existing system
+#### Scenario: Message command implementation
 - **WHEN** the Discord client is running
 - **AND** a message command event is received
-- **THEN** the event handler SHALL integrate with the existing Kord event system
+- **THEN** the event SHALL be processed by the MessageCommandProcessingStrategy
 - **AND** follow the same patterns as other event handlers
 - **AND** support the chain of responsibility pattern for message command handlers
 
+---
+
+### Requirement: Button interaction event handling implementation
+The system SHALL listen for and process Discord button interaction events. The implementation SHALL:
+- Route button interaction events to the ButtonInteractionProcessingStrategy
+- Implement the previously missing button interaction processing
+- Integrate with existing ButtonInteractionHandler
+
+#### Scenario: System receives button interaction event
+- **WHEN** a user clicks a SAFE/SCAM button in a moderation message
+- **THEN** Discord sends the ButtonInteractionCreateEvent
+- **AND** the ButtonInteractionProcessingStrategy SHALL process the event
+- **AND** route it to the ButtonInteractionHandler for processing
+
+#### Scenario: Button interaction implementation
+- **WHEN** the Discord client is running
+- **AND** a button interaction event is received
+- **THEN** the event SHALL be processed by the ButtonInteractionProcessingStrategy
+- **AND** validate user permissions before processing
+- **AND** update scam logs with human annotations
