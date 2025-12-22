@@ -99,3 +99,21 @@ The system SHALL integrate with existing YAML configuration (application.yaml) t
 - **AND** uses the token to authenticate with Discord
 - **AND** fails gracefully if the token is missing or invalid
 
+---
+
+### Requirement: Message command event handling
+The system SHALL listen for and process Discord message command interaction events in addition to slash command events.
+
+#### Scenario: System receives message command interaction event
+- **WHEN** a user right-clicks a message and selects a message command
+- **THEN** Discord sends the GuildMessageCommandInteractionCreateEvent
+- **AND** the system SHALL route the event to the message command handler chain
+- **AND** process the command according to its implementation
+
+#### Scenario: Event handler integrates with existing system
+- **WHEN** the Discord client is running
+- **AND** a message command event is received
+- **THEN** the event handler SHALL integrate with the existing Kord event system
+- **AND** follow the same patterns as other event handlers
+- **AND** support the chain of responsibility pattern for message command handlers
+

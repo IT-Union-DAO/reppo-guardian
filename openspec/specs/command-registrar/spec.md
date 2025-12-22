@@ -144,3 +144,20 @@ The system SHALL provide a `@Single` Koin-managed Discord event processor compon
 - **THEN** the error is logged
 - **AND** the Discord client continues processing events
 - **AND** the bot remains operational
+
+---
+
+### Requirement: Message command registration
+The system SHALL support registration of message context menu commands in addition to slash commands.
+
+#### Scenario: System registers message commands alongside slash commands
+- **WHEN** the CommandRegistrar is registering commands for a guild
+- **THEN** the system SHALL register both slash commands and message commands
+- **AND** message commands SHALL be registered with appropriate permissions
+- **AND** message commands SHALL be guild-scoped for development
+
+#### Scenario: Mark Message command registration
+- **WHEN** the system needs to register the Mark Message command
+- **THEN** the command registrar SHALL register a message command named "Mark Message"
+- **AND** restrict it to users with ModerateMembers or Administrator permissions
+- **AND** make it available in the message context menu
