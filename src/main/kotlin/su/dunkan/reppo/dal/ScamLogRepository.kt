@@ -1,10 +1,17 @@
 package su.dunkan.reppo.dal
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -62,6 +69,7 @@ class ScamLogRepository(
         val id: Int,
         val messageId: String,
         val channelId: String,
+        val guildId: String,
         val timestamp: Instant,
         val text: String,
         val attachments: String,
@@ -83,6 +91,7 @@ class ScamLogRepository(
                     id = row[ScamLogTable.id],
                     messageId = row[ScamLogTable.messageId],
                     channelId = row[ScamLogTable.channelId],
+                    guildId = row[ScamLogTable.guildId],
                     timestamp = row[ScamLogTable.timestamp],
                     text = row[ScamLogTable.text],
                     attachments = row[ScamLogTable.attachments],
@@ -125,6 +134,7 @@ class ScamLogRepository(
      *
      * @property messageId The ID of the Discord message
      * @property channelId The ID of the Discord channel where the message was posted
+     * @property guildId The ID of the Discord guild where the message was posted
      * @property userId The ID of the user who posted the message (will be hashed)
      * @property timestamp The time when the original message was posted
      * @property text The text content of the message
@@ -139,6 +149,7 @@ class ScamLogRepository(
     data class ScamLogData(
         val messageId: String,
         val channelId: String,
+        val guildId: String,
         val userId: String,
         val timestamp: Instant,
         val text: String,
@@ -168,6 +179,7 @@ class ScamLogRepository(
             val insertStatement = ScamLogTable.insert {
                 it[ScamLogTable.messageId] = scamLogData.messageId
                 it[ScamLogTable.channelId] = scamLogData.channelId
+                it[ScamLogTable.guildId] = scamLogData.guildId
                 it[ScamLogTable.timestamp] = scamLogData.timestamp
                 it[ScamLogTable.text] = scamLogData.text
                 it[ScamLogTable.attachments] = scamLogData.attachments
@@ -225,15 +237,122 @@ class ScamLogRepository(
     }
 
     /**
-     * Updates human annotations for a scam log entry.
+     * Retrieves scam log entries for a specific guild, ordered by timestamp descending.
      *
-     * This method updates the human moderation data for a scam log entry
-     * that was previously inserted. It's used to record moderator verdicts.
+     * This method is useful for moderators who need to review recent scam detections
+     * in a particular guild.
      *
-     * @param messageId The ID of the Discord message to update
-     * @param humanAnnotationData The human annotation data to store
-     * @return true if the update was successful, false if no matching entry was found
+     * @param guildId The Discord guild ID to filter logs for
+     * @param limit Maximum number of entries to return (defaults to 100)
+     * @return List of ScamLogEntry objects matching the criteria
      */
+    fun getScamLogsByGuild(guildId: String, limit: Int = 100): List<ScamLogEntry> {
+        val result = transaction(database) {
+            ScamLogTable.selectAll()
+                .where { ScamLogTable.guildId eq guildId }
+                .orderBy(ScamLogTable.timestamp, SortOrder.DESC)
+                .limit(limit)
+                .map { row -> ScamLogEntry.fromRow(row) }
+        }
+
+        logger.debug { "Retrieved ${result.size} scam log entries for guild: $guildId" }
+
+        return result
+    }
+
+    /**
+     * Retrieves all scam log entries for a specific guild as JSON format.
+     *
+     * This method is used for exporting scam logs for analysis or sharing.
+     *
+     * @param guildId The Discord guild ID to filter logs for
+     * @return List of JSON objects representing scam log entries
+     */
+    fun getAllScamLogsAsJson(guildId: String): List<JsonObject> {
+        val result = transaction(database) {
+            // Get all scam logs for this guild directly using guildId
+            ScamLogTable.selectAll()
+                .where { ScamLogTable.guildId eq guildId }
+                .orderBy(ScamLogTable.timestamp, SortOrder.DESC)
+                .map { row ->
+                    val entry = ScamLogEntry.fromRow(row)
+                    // Convert to JSON object
+                    JsonObject(
+                        mapOf(
+                            "id" to JsonPrimitive(entry.id),
+                            "message_id" to JsonPrimitive(entry.messageId),
+                            "channel_id" to JsonPrimitive(entry.channelId),
+                            "guild_id" to JsonPrimitive(entry.guildId),
+                            "timestamp" to JsonPrimitive(entry.timestamp.toString()),
+                            "text" to JsonPrimitive(entry.text),
+                            "attachments" to Json.parseToJsonElement(entry.attachments),
+                            "llm_prompt" to JsonPrimitive(entry.llmPrompt),
+                            "llm_raw_response" to JsonPrimitive(entry.llmRawResponse),
+                            "llm_verdict" to JsonPrimitive(entry.llmVerdict),
+                            "action_taken" to JsonPrimitive(entry.actionTaken),
+                            "action_timestamp" to JsonPrimitive(entry.actionTimestamp.toString()),
+                            "model_name" to JsonPrimitive(entry.modelName),
+                            "human_verdict" to JsonPrimitive(entry.humanVerdict),
+                            "human_comment" to JsonPrimitive(entry.humanComment),
+                            "moderator_public_key" to JsonPrimitive(entry.moderatorPublicKey),
+                            "moderator_discord_id" to JsonPrimitive(entry.moderatorDiscordId),
+                            "moderation_timestamp" to JsonPrimitive(entry.moderationTimestamp?.toString()),
+                        )
+                    )
+                }
+        }
+
+        logger.debug { "Retrieved ${result.size} scam log entries for guild: $guildId" }
+
+        return result
+    }
+
+    /**
+     * Retrieves all annotated scam log entries for a specific guild as JSONL format.
+     *
+     * This method is used for exporting annotated scam logs for RLHF dataset creation.
+     * Only entries with humanVerdict are included in the export.
+     *
+     * @param guildId The Discord guild ID to filter logs for
+     * @return List of JSON objects representing annotated scam log entries
+     */
+    fun getAnnotatedScamLogsAsJsonl(guildId: String): List<String> {
+        val result = transaction(database) {
+            // Get all annotated scam logs for this guild directly using guildId
+            ScamLogTable.selectAll()
+                .where {
+                    (ScamLogTable.guildId eq guildId) and (ScamLogTable.humanVerdict.isNotNull())
+                }
+                .orderBy(ScamLogTable.timestamp, SortOrder.DESC)
+                .map { row ->
+                    val entry = ScamLogEntry.fromRow(row)
+                    // Convert to JSON object format suitable for RLHF training
+                    val jsonObject = JsonObject(
+                        mapOf(
+                            "message_id" to JsonPrimitive(entry.messageId),
+                            "channel_id" to JsonPrimitive(entry.channelId),
+                            "timestamp" to JsonPrimitive(entry.timestamp.toString()),
+                            "text" to JsonPrimitive(entry.text),
+                            "attachments" to Json.parseToJsonElement(entry.attachments),
+                            "llm_prompt" to JsonPrimitive(entry.llmPrompt),
+                            "llm_raw_response" to JsonPrimitive(entry.llmRawResponse),
+                            "llm_verdict" to JsonPrimitive(entry.llmVerdict),
+                            "action_taken" to JsonPrimitive(entry.actionTaken),
+                            "action_timestamp" to JsonPrimitive(entry.actionTimestamp.toString()),
+                            "model_name" to JsonPrimitive(entry.modelName),
+                            "human_verdict" to JsonPrimitive(entry.humanVerdict),
+                            "human_comment" to JsonPrimitive(entry.humanComment),
+                        )
+                    )
+                    Json.encodeToString(jsonObject)
+                }
+        }
+
+        logger.debug { "Retrieved ${result.size} annotated scam log entries for guild: $guildId" }
+
+        return result
+    }
+
     /**
      * Retrieves a scam log entry by its ID.
      *

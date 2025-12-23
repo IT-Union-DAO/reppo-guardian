@@ -1,11 +1,13 @@
 package su.dunkan.reppo.shadow
 
 import dev.kord.common.Color
+import dev.kord.common.entity.ButtonStyle
 import dev.kord.common.entity.Snowflake
 import dev.kord.core.Kord
 import dev.kord.core.behavior.channel.createMessage
 import dev.kord.core.entity.Message
 import dev.kord.core.entity.channel.TextChannel
+import dev.kord.rest.builder.message.actionRow
 import dev.kord.rest.builder.message.embed
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
@@ -74,7 +76,10 @@ class ShadowCopyHandler(
         // Convert Kord timestamp to kotlin.time.Instant
         val timestamp: Instant = Instant.fromEpochMilliseconds(scamMessage.timestamp.toEpochMilliseconds())
 
-        val scamLogData = prepareRecord(scamMessage, timestamp, attachmentsJson, evaluationResult)
+        // Get guild ID from the shadow channel's guild
+        val guildId = shadowChannel.getGuild().id.toString()
+        
+        val scamLogData = prepareRecord(scamMessage, guildId, timestamp, attachmentsJson, evaluationResult)
         val scamLogId = scamLogRepository.insertScamLog(scamLogData)
 
         logger.info {
@@ -85,12 +90,14 @@ class ShadowCopyHandler(
 
     private fun prepareRecord(
         scamMessage: Message,
+        guildId: String,
         timestamp: Instant,
         attachmentsJson: String,
         evaluationResult: EvaluationResult
     ): ScamLogRepository.ScamLogData = ScamLogRepository.ScamLogData(
         messageId = scamMessage.id.toString(),
         channelId = scamMessage.channelId.toString(),
+        guildId = guildId,
         userId = scamMessage.author?.id?.toString() ?: "unknown",
         timestamp = timestamp,
         text = scamMessage.content,
@@ -146,6 +153,16 @@ class ShadowCopyHandler(
 
             footer {
                 text = "Shadow Copy System"
+            }
+        }
+        
+        // Add SAFE/SCAM buttons for moderator interaction
+        actionRow {
+            interactionButton(ButtonStyle.Success, "safe-${scamMessage.id}") {
+                label = "_SAFE_"
+            }
+            interactionButton(ButtonStyle.Danger, "scam-${scamMessage.id}") {
+                label = "_SCAM_"
             }
         }
     }

@@ -15,6 +15,7 @@ object ScamLogTable : Table("scam_logs") {
     val id = integer("id").autoIncrement()
     val messageId = varchar("message_id", 255)
     val channelId = varchar("channel_id", 255)
+    val guildId = varchar("guild_id", 255)
     val timestamp =
         instantMillis("timestamp").clientDefault { Clock.System.now() }
     val text = text("text")
@@ -42,5 +43,6 @@ object ScamLogTable : Table("scam_logs") {
         index(false, llmVerdict)
         index(false, channelId)
         index(false, messageId)
+        index(false, guildId)
     }
 }

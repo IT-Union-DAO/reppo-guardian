@@ -38,6 +38,10 @@ class CommandRegistrar {
         registerHelpCommand(kord, guildId)
         // Register /settings command with subcommands
         registerSettingsCommand(kord, guildId)
+        // Register /rlhf-export command
+        registerRlhfExportCommand(kord, guildId)
+        // Register /log-export command
+        registerLogExportCommand(kord, guildId)
         // Register message commands
         registerMessageCommands(kord, guildId)
 
@@ -123,6 +127,56 @@ class CommandRegistrar {
         }
 
         logger.info { "Registered /settings command with subcommands for guild: $guildId" }
+    }
+
+    /**
+     * Registers the /rlhf-export command for a guild.
+     *
+     * Command: /rlhf-export
+     * Description: Export annotated scam logs as JSONL for RLHF dataset
+     * Parameters: None
+     *
+     * @param kord The Kord Discord client
+     * @param guildId The target guild ID
+     */
+    private suspend fun registerRlhfExportCommand(kord: Kord, guildId: Snowflake) {
+        logger.debug { "Registering /rlhf-export command for guild: $guildId" }
+
+        kord.createGuildChatInputCommand(
+            guildId = guildId,
+            name = "rlhf-export",
+            description = "Export annotated scam logs as JSONL for RLHF dataset"
+        ) {
+            // Restrict to moderators only - hides from autocomplete for non-moderators
+            defaultMemberPermissions = Permissions(Permission.ModerateMembers)
+        }
+
+        logger.info { "Registered /rlhf-export command for guild: $guildId" }
+    }
+
+    /**
+     * Registers the /log-export command for a guild.
+     *
+     * Command: /log-export
+     * Description: Export all scam logs as JSON for analysis
+     * Parameters: None
+     *
+     * @param kord The Kord Discord client
+     * @param guildId The target guild ID
+     */
+    private suspend fun registerLogExportCommand(kord: Kord, guildId: Snowflake) {
+        logger.debug { "Registering /log-export command for guild: $guildId" }
+
+        kord.createGuildChatInputCommand(
+            guildId = guildId,
+            name = "log-export",
+            description = "Export all scam logs as JSON for analysis"
+        ) {
+            // Restrict to moderators only - hides from autocomplete for non-moderators
+            defaultMemberPermissions = Permissions(Permission.ModerateMembers)
+        }
+
+        logger.info { "Registered /log-export command for guild: $guildId" }
     }
 
     /**
