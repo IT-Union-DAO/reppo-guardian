@@ -3,7 +3,7 @@
 ## Purpose
 The discord-event-handler specification defines how the Reppo Guardian bot processes Discord events using a strategy pattern approach. This includes handling slash commands, message commands, button interactions, and other Discord events through dedicated ProcessingStrategy implementations that encapsulate event-specific logic.
 
-## MODIFIED Requirements
+## Requirements
 
 ### Requirement: Discord Event Processor with Strategy Pattern
 The system SHALL provide a `@Single` Koin-managed Discord event processor component that initializes and manages the Kord Discord client lifecycle during application startup. The processor MUST establish connection to Discord and maintain event listeners throughout the application runtime. Event handling SHALL be delegated to ProcessingStrategy implementations.
@@ -100,43 +100,3 @@ The system SHALL process Discord events asynchronously using Kotlin coroutines. 
 - **AND** logging is handled by the strategy implementation
 
 ---
-
-### Requirement: Message command event handling implementation
-The system SHALL listen for and process Discord message command interaction events. The implementation SHALL:
-- Route message command events to the MessageCommandProcessingStrategy
-- Implement the previously missing message command chain processing
-- Integrate with existing MessageCommandHandler chain
-
-#### Scenario: System receives message command interaction event
-- **WHEN** a user right-clicks a message and selects a message command
-- **THEN** Discord sends the MessageCommandInteractionCreateEvent
-- **AND** the MessageCommandProcessingStrategy SHALL process the event
-- **AND** route it to the appropriate handler in the message command chain
-
-#### Scenario: Message command implementation
-- **WHEN** the Discord client is running
-- **AND** a message command event is received
-- **THEN** the event SHALL be processed by the MessageCommandProcessingStrategy
-- **AND** follow the same patterns as other event handlers
-- **AND** support the chain of responsibility pattern for message command handlers
-
----
-
-### Requirement: Button interaction event handling implementation
-The system SHALL listen for and process Discord button interaction events. The implementation SHALL:
-- Route button interaction events to the ButtonInteractionProcessingStrategy
-- Implement the previously missing button interaction processing
-- Integrate with existing ButtonInteractionHandler
-
-#### Scenario: System receives button interaction event
-- **WHEN** a user clicks a SAFE/SCAM button in a moderation message
-- **THEN** Discord sends the ButtonInteractionCreateEvent
-- **AND** the ButtonInteractionProcessingStrategy SHALL process the event
-- **AND** route it to the ButtonInteractionHandler for processing
-
-#### Scenario: Button interaction implementation
-- **WHEN** the Discord client is running
-- **AND** a button interaction event is received
-- **THEN** the event SHALL be processed by the ButtonInteractionProcessingStrategy
-- **AND** validate user permissions before processing
-- **AND** update scam logs with human annotations
