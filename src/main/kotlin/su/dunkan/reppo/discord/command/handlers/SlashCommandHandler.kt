@@ -11,22 +11,4 @@ import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
  *
  * All handlers MUST be non-blocking and support asynchronous processing via coroutines.
  */
-interface SlashCommandHandler {
-    /**
-     * Determines whether this handler can process the given slash command event.
-     *
-     * @param event The slash command event from Discord
-     * @return true if this handler can process the event, false otherwise
-     */
-    fun canHandle(event: ChatInputCommandInteractionCreateEvent): Boolean
-
-    /**
-     * Handles the slash command asynchronously.
-     *
-     * This function MUST be non-blocking and MAY perform Discord API calls
-     * via coroutines.
-     *
-     * @param event The slash command event from Discord
-     */
-    suspend fun handle(event: ChatInputCommandInteractionCreateEvent)
-}
+interface SlashCommandHandler : CommandHandler<ChatInputCommandInteractionCreateEvent>

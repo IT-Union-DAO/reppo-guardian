@@ -42,16 +42,9 @@ class RlhfExportCommandHandler(
             }
             return
         }
-        // Validate permissions
-        val member = interaction.user.asMemberOrNull(guildId) ?: run {
-            response.respond {
-                content = "No such member exists"
-            }
-            return
-        }
-
-        val permissionContext = permissionEvaluator.evaluatePermissions(member)
-        if (!permissionContext.isAdmin() && !permissionContext.isModerator()) {
+        
+        // Check permissions using the new permission checking mechanism
+        if (!permissionEvaluator.hasPermission(event)) {
             response.respond {
                 content = "You don't have permission to use this command."
             }

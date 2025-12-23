@@ -94,7 +94,8 @@ $statusDisplay
 • `/help` - Show this welcome message and command instructions
 • `/settings moderator-set <@user> [publicKey]` - Set moderator for the guild (Admin only)
 • `/settings openrouter-key-set <key>` - Configure OpenRouter API key (Admin only)
-• `/settings shadow-channel-set <channelId>` - Configure shadow copy channel (Admin only)""".trimIndent()
+• `/settings shadow-channel-set <channelId>` - Configure shadow copy channel (Admin only)
+• `/rlhf-export` - Export annotated scam logs as JSONL for RLHF dataset (Moderator/Admin only)""".trimIndent()
         }
 
         logger.debug { "Help command response sent" }

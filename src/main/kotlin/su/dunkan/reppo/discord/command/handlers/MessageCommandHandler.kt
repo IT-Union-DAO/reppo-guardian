@@ -11,22 +11,4 @@ import dev.kord.core.event.interaction.MessageCommandInteractionCreateEvent
  *
  * All handlers MUST be non-blocking and support asynchronous processing via coroutines.
  */
-interface MessageCommandHandler {
-    /**
-     * Determines whether this handler can process the given message command event.
-     *
-     * @param event The message command event from Discord
-     * @return true if this handler can process the event, false otherwise
-     */
-    fun canHandle(event: MessageCommandInteractionCreateEvent): Boolean
-
-    /**
-     * Handles the message command asynchronously.
-     *
-     * This function MUST be non-blocking and MAY perform Discord API calls
-     * via coroutines.
-     *
-     * @param event The message command event from Discord
-     */
-    suspend fun handle(event: MessageCommandInteractionCreateEvent)
-}
+interface MessageCommandHandler : CommandHandler<MessageCommandInteractionCreateEvent>

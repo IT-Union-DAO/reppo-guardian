@@ -23,7 +23,7 @@ When a moderator annotates a shadow copied message using the "Mark Message" comm
 
 ## Log Export Commands
 
-Two new slash commands have been added for exporting scam logs:
+One new slash command has been added for exporting scam logs:
 
 ### /rlhf-export
 
@@ -32,15 +32,8 @@ Exports annotated scam logs as JSONL format for RLHF (Reinforcement Learning fro
 **Permission**: Moderator or Administrator
 **Output**: JSONL file containing entries with human verdicts
 
-### /log-export
-
-Exports all scam logs as JSON format for general analysis and reporting.
-
-**Permission**: Moderator or Administrator
-**Output**: JSON file containing all scam log entries
-
 ### Technical Implementation
 
 - New methods added to `ScamLogRepository` to support the export functionality
-- Two new command handlers: `RlhfExportCommandHandler` and `LogExportCommandHandler`
-- Commands are registered in `CommandRegistrar` with appropriate permissions
+- New command handler: `RlhfExportCommandHandler`
+- Command is registered in `CommandRegistrar` with appropriate permissions

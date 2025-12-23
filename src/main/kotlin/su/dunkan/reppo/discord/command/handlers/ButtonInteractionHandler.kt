@@ -48,14 +48,8 @@ class ButtonInteractionHandler(
         val interaction = event.interaction
         val componentId = interaction.componentId
 
-        // Validate permissions
-        val member = interaction.user.asMember(interaction.message.getGuild().id) ?: run {
-            interaction.respondEphemeral { content = "This interaction can only be used in a guild." }
-            return
-        }
-
-        val permissionContext = permissionEvaluator.evaluatePermissions(member)
-        if (!permissionContext.isAdmin() && !permissionContext.isModerator()) {
+        // Check permissions using the new permission checking mechanism
+        if (!permissionEvaluator.hasPermission(event)) {
             interaction.respondEphemeral { content = "You don't have permission to use this interaction." }
             return
         }

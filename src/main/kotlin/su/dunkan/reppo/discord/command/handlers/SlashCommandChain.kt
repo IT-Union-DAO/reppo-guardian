@@ -2,7 +2,9 @@ package su.dunkan.reppo.discord.command.handlers
 
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
-import org.koin.core.annotation.Factory
+import org.koin.core.annotation.Single
+import su.dunkan.reppo.permissions.PermissionEvaluator
+import su.dunkan.reppo.permissions.handler.PermissionEvaluationHandler
 
 private val logger = KotlinLogging.logger { }
 
@@ -14,9 +16,11 @@ private val logger = KotlinLogging.logger { }
  *
  * If no handler recognizes the command, an "unknown command" response is sent to the user.
  */
-@Factory
+@Single
 class SlashCommandChain(
     private val handlers: List<SlashCommandHandler>,
+    private val permissionEvaluator: PermissionEvaluator,
+    private val permissionHandler: PermissionEvaluationHandler,
 ) {
     /**
      * Routes a slash command event through the handler chain.
@@ -31,6 +35,13 @@ class SlashCommandChain(
     suspend fun processCommand(event: ChatInputCommandInteractionCreateEvent) {
         val commandName = event.interaction.command.rootName
         logger.debug { "Processing slash command: /$commandName" }
+
+        // Check permissions before processing
+        if (!permissionEvaluator.hasPermission(event)) {
+            logger.debug { "Permission denied for /$commandName" }
+            // TODO: Implement proper permission handling for slash commands
+            return
+        }
 
         // Iterate through handlers to find one that can handle this command
         for (handler in handlers) {
