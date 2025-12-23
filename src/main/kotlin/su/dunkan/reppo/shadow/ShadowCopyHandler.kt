@@ -64,7 +64,6 @@ class ShadowCopyHandler(
         // Create and send the shadow copy embed
         val createdMessage: Message = shadowCopyMessage(shadowChannel, scamMessage, evaluationResult)
 
-
         // Persist the scam log to the database
         val attachmentsJson = if (scamMessage.attachments.isNotEmpty()) {
             // Convert attachments to JSON array format
@@ -78,8 +77,9 @@ class ShadowCopyHandler(
 
         // Get guild ID from the shadow channel's guild
         val guildId = shadowChannel.getGuild().id.toString()
-        
-        val scamLogData = prepareRecord(scamMessage, guildId, timestamp, attachmentsJson, evaluationResult)
+
+        val scamLogData =
+            prepareScamLogEntry(createdMessage, scamMessage, guildId, timestamp, attachmentsJson, evaluationResult)
         val scamLogId = scamLogRepository.insertScamLog(scamLogData)
 
         logger.info {
@@ -88,13 +88,15 @@ class ShadowCopyHandler(
         }
     }
 
-    private fun prepareRecord(
+    private fun prepareScamLogEntry(
+        shadowCopiedMessage: Message,
         scamMessage: Message,
         guildId: String,
         timestamp: Instant,
         attachmentsJson: String,
         evaluationResult: EvaluationResult
     ): ScamLogRepository.ScamLogData = ScamLogRepository.ScamLogData(
+        logId = shadowCopiedMessage.id.toString(),
         messageId = scamMessage.id.toString(),
         channelId = scamMessage.channelId.toString(),
         guildId = guildId,
@@ -155,14 +157,14 @@ class ShadowCopyHandler(
                 text = "Shadow Copy System"
             }
         }
-        
+
         // Add SAFE/SCAM buttons for moderator interaction
         actionRow {
             interactionButton(ButtonStyle.Success, "safe-${scamMessage.id}") {
-                label = "_SAFE_"
+                label = "SAFE"
             }
             interactionButton(ButtonStyle.Danger, "scam-${scamMessage.id}") {
-                label = "_SCAM_"
+                label = "SCAM"
             }
         }
     }

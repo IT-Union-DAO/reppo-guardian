@@ -12,7 +12,7 @@ import kotlin.time.ExperimentalTime
  * Contains all fields from SpamLogEntry plus database-specific fields.
  */
 object ScamLogTable : Table("scam_logs") {
-    val id = integer("id").autoIncrement()
+    val logId = varchar("id", length = 255)
     val messageId = varchar("message_id", 255)
     val channelId = varchar("channel_id", 255)
     val guildId = varchar("guild_id", 255)
@@ -35,13 +35,10 @@ object ScamLogTable : Table("scam_logs") {
     val moderatorDiscordId = varchar("moderator_discord_id", 255).nullable()
     val moderationTimestamp = instantMillis("moderation_timestamp").nullable()
 
-    override val primaryKey = PrimaryKey(id)
+    override val primaryKey = PrimaryKey(logId)
 
     init {
-        // Indexes for performance
-        index(false, timestamp)
-        index(false, llmVerdict)
-        index(false, channelId)
+        index(false, logId)
         index(false, messageId)
         index(false, guildId)
     }

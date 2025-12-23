@@ -80,24 +80,21 @@ class HelpCommandHandler(
         // Build and send welcome message with bot purpose and command instructions
         response.respond {
             content = """
-                $statusDisplay
+**[Reppo Guardian](https://github.com/IT-Union-DAO/reppo-guardian)** 👋
+An intelligent Discord anti-scam bot that detects and removes scam messages while preserving them for moderator review.
 
-                **Welcome to Reppo Guardian** 👋
+Protect your Discord Guild from spam and generate a human-verified dataset publishable on [Reppo](https://reppo.ai).
+$statusDisplay
 
-                An intelligent Discord anti-scam bot that detects and removes scam messages while preserving them for moderator review.
+**Current Settings:**
+• AI Classification Engine: $aiModel
+• API Key: $maskedApiKey
 
-                **Current Settings:**
-                • AI Model: $aiModel
-                • API Key: $maskedApiKey
-
-                **Available Commands:**
-                • `/help` - Show this welcome message and command instructions
-                • `/settings moderator-set <@user> [publicKey]` - Set moderator for the guild (Admin only)
-                • `/settings openrouter-key-set <key>` - Configure OpenRouter API key (Admin only)
-                • `/settings shadow-channel-set <channelId>` - Configure shadow copy channel (Admin only)
-
-                **For more information**, contact your server administrators.
-            """.trimIndent()
+**Available Commands:**
+• `/help` - Show this welcome message and command instructions
+• `/settings moderator-set <@user> [publicKey]` - Set moderator for the guild (Admin only)
+• `/settings openrouter-key-set <key>` - Configure OpenRouter API key (Admin only)
+• `/settings shadow-channel-set <channelId>` - Configure shadow copy channel (Admin only)""".trimIndent()
         }
 
         logger.debug { "Help command response sent" }
@@ -112,12 +109,14 @@ class HelpCommandHandler(
     private fun retrieveSettings(guildId: String?): Pair<String, String> {
         if (guildId == null) {
             // DM context - use defaults
-            return Pair("xiaomi/mimo-v2-flash:free (default)", "(not configured)")
+            return Pair("qwen/qwen-2.5-72b-instruct", "(not configured)")
         }
 
         // Retrieve AI model (with default fallback)
-        val aiModel = settingsRepository.getSetting(guildId, SettingKeys.AI_MODEL)
-            ?: "xiaomi/mimo-v2-flash:free (default)" // Use default
+        val aiModel = "qwen/qwen-2.5-72b-instruct";
+//         for future
+//        val aiModel = settingsRepository.getSetting(guildId, SettingKeys.AI_MODEL)
+//            ?: "qwen/qwen-2.5-72b-instruct" // Use default
 
         // Retrieve and mask API key
         val maskedApiKey = settingsRepository.getSetting(guildId, SettingKeys.OPENROUTER_API_KEY)
@@ -189,21 +188,21 @@ class HelpCommandHandler(
     private fun buildStatusDisplay(status: BotStatus): String {
         return if (status.isActive) {
             "✅ **Status: Active**\n" +
-            "• OpenRouter API: ✅ Configured\n" +
-            "• Shadow Channel: ✅ Configured (<#${status.shadowChannelId}>)"
+                    "• OpenRouter API: ✅ Configured\n" +
+                    "• Shadow Channel: ✅ Configured (<#${status.shadowChannelId}>)"
         } else {
             val apiKeyStatus = if (status.hasApiKey) "✅ Configured" else "⚠️ Not configured"
             val shadowChannelStatus = if (status.hasShadowChannel) "✅ Configured" else "⚠️ Not configured"
 
             val statusText = "❌ **Status: Inactive**\n" +
-                "• OpenRouter API: $apiKeyStatus\n" +
-                "• Shadow Channel: $shadowChannelStatus"
+                    "• OpenRouter API: $apiKeyStatus\n" +
+                    "• Shadow Channel: $shadowChannelStatus"
 
             // Add admin instructions if the bot is inactive
             val adminInstructions = if (!status.hasApiKey || !status.hasShadowChannel) {
                 "\n\n**Admin:** Configure missing settings with /settings commands to activate the bot:\n" +
-                if (!status.hasApiKey) "• Set OpenRouter API key: `/settings openrouter-key-set <key>`\n" else "" +
-                if (!status.hasShadowChannel) "• Set shadow channel: `/settings shadow-channel-set <channelId>`" else ""
+                        if (!status.hasApiKey) "• Set OpenRouter API key: `/settings openrouter-key-set <key>`\n" else "" +
+                                if (!status.hasShadowChannel) "• Set shadow channel: `/settings shadow-channel-set <channelId>`" else ""
             } else {
                 ""
             }

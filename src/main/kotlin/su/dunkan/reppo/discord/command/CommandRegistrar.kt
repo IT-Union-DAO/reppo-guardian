@@ -1,6 +1,5 @@
 package su.dunkan.reppo.discord.command
 
-import dev.kord.common.entity.ApplicationCommandType
 import dev.kord.common.entity.Permission
 import dev.kord.common.entity.Permissions
 import dev.kord.common.entity.Snowflake
@@ -33,17 +32,12 @@ class CommandRegistrar {
      */
     suspend fun registerCommands(kord: Kord, guildId: Snowflake) {
         logger.info { "Starting command registration for guild: $guildId" }
-
         // Register /help command
         registerHelpCommand(kord, guildId)
         // Register /settings command with subcommands
         registerSettingsCommand(kord, guildId)
         // Register /rlhf-export command
         registerRlhfExportCommand(kord, guildId)
-        // Register /log-export command
-        registerLogExportCommand(kord, guildId)
-        // Register message commands
-        registerMessageCommands(kord, guildId)
 
         logger.info { "Successfully registered all commands for guild: $guildId" }
     }
@@ -147,63 +141,11 @@ class CommandRegistrar {
             name = "rlhf-export",
             description = "Export annotated scam logs as JSONL for RLHF dataset"
         ) {
-            // Restrict to moderators only - hides from autocomplete for non-moderators
-            defaultMemberPermissions = Permissions(Permission.ModerateMembers)
+            // Restrict to admins only - hides from autocomplete for non-moderators
+            defaultMemberPermissions = Permissions(Permission.Administrator)
         }
 
         logger.info { "Registered /rlhf-export command for guild: $guildId" }
     }
 
-    /**
-     * Registers the /log-export command for a guild.
-     *
-     * Command: /log-export
-     * Description: Export all scam logs as JSON for analysis
-     * Parameters: None
-     *
-     * @param kord The Kord Discord client
-     * @param guildId The target guild ID
-     */
-    private suspend fun registerLogExportCommand(kord: Kord, guildId: Snowflake) {
-        logger.debug { "Registering /log-export command for guild: $guildId" }
-
-        kord.createGuildChatInputCommand(
-            guildId = guildId,
-            name = "log-export",
-            description = "Export all scam logs as JSON for analysis"
-        ) {
-            // Restrict to moderators only - hides from autocomplete for non-moderators
-            defaultMemberPermissions = Permissions(Permission.ModerateMembers)
-        }
-
-        logger.info { "Registered /log-export command for guild: $guildId" }
-    }
-
-    /**
-     * Registers message commands for a guild.
-     *
-     * Command: "Mark Message"
-     * Description: Mark a shadow copied message as SAFE or SCAM
-     * Type: Message command (right-click context menu on messages)
-     *
-     * **Permission Requirements:**
-     * - Requires ModerateMembers permission
-     * - Command is hidden from users without appropriate permissions
-     *
-     * @param kord The Kord Discord client
-     * @param guildId The target guild ID
-     */
-    private suspend fun registerMessageCommands(kord: Kord, guildId: Snowflake) {
-        logger.debug { "Registering message commands for guild: $guildId" }
-
-        kord.createGuildMessageCommand(
-            guildId = guildId,
-            name = "Mark Message"
-        ) {
-            // Restrict to moderators only - hides from autocomplete for non-moderators
-            defaultMemberPermissions = Permissions(Permission.ModerateMembers)
-        }
-
-        logger.info { "Registered message commands for guild: $guildId" }
-    }
 }

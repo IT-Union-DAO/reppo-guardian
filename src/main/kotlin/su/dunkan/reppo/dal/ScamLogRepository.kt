@@ -1,22 +1,19 @@
 package su.dunkan.reppo.dal
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
-import org.jetbrains.exposed.v1.jdbc.update
+import org.jetbrains.exposed.v1.jdbc.updateReturning
 import org.koin.core.annotation.Single
 import su.dunkan._database.tables.ScamLogTable
 import kotlin.time.ExperimentalTime
@@ -45,7 +42,7 @@ class ScamLogRepository(
      * Data class representing a scam log entry retrieved from the database.
      * Maps all fields from the ScamLogTable for easy access and processing.
      *
-     * @property id The auto-generated ID of the log entry
+     * @property id stores messageId of message in moderation channel
      * @property messageId The original Discord message ID
      * @property channelId The Discord channel ID where the message was posted
      * @property userHash The SHA256 hash of the user ID for privacy
@@ -66,7 +63,7 @@ class ScamLogRepository(
      */
     @OptIn(ExperimentalTime::class)
     data class ScamLogEntry constructor(
-        val id: Int,
+        val id: String,
         val messageId: String,
         val channelId: String,
         val guildId: String,
@@ -88,7 +85,7 @@ class ScamLogRepository(
         companion object {
             fun fromRow(row: ResultRow): ScamLogEntry {
                 return ScamLogEntry(
-                    id = row[ScamLogTable.id],
+                    id = row[ScamLogTable.logId],
                     messageId = row[ScamLogTable.messageId],
                     channelId = row[ScamLogTable.channelId],
                     guildId = row[ScamLogTable.guildId],
@@ -147,6 +144,7 @@ class ScamLogRepository(
      */
     @OptIn(ExperimentalTime::class)
     data class ScamLogData(
+        val logId: String,
         val messageId: String,
         val channelId: String,
         val guildId: String,
@@ -172,11 +170,12 @@ class ScamLogRepository(
      * @param scamLogData The data needed to create a scam log entry
      * @return The auto-generated ID of the inserted scam log entry
      */
-    fun insertScamLog(scamLogData: ScamLogData): Int {
-
-        val insertedId = transaction(database) {
+    fun insertScamLog(scamLogData: ScamLogData): ScamLogEntry? {
+        return transaction(database) {
             // Insert the record
-            val insertStatement = ScamLogTable.insert {
+            ScamLogTable.insertReturning(ScamLogTable.fields) {
+                it[ScamLogTable.logId] = scamLogData.logId
+                it[ScamLogTable.messageId] = scamLogData.messageId
                 it[ScamLogTable.messageId] = scamLogData.messageId
                 it[ScamLogTable.channelId] = scamLogData.channelId
                 it[ScamLogTable.guildId] = scamLogData.guildId
@@ -188,28 +187,8 @@ class ScamLogRepository(
                 it[ScamLogTable.llmVerdict] = scamLogData.llmVerdict
                 it[ScamLogTable.actionTaken] = scamLogData.actionTaken
                 it[ScamLogTable.modelName] = scamLogData.modelName
-                // actionTimestamp will use clientDefault
-            }
-
-            // Get the generated ID
-            val generatedId = insertStatement[ScamLogTable.id]
-
-            // If the database didn't return the generated ID, we need to query for it
-            if (generatedId == 0) {
-                // This approach works for SQLite which may not return the generated key immediately
-                ScamLogTable.selectAll()
-                    .where { ScamLogTable.messageId eq scamLogData.messageId and (ScamLogTable.timestamp eq scamLogData.timestamp) }
-                    .orderBy(ScamLogTable.id, org.jetbrains.exposed.v1.core.SortOrder.DESC)
-                    .limit(1)
-                    .firstOrNull()?.get(ScamLogTable.id) ?: 0
-            } else {
-                generatedId
-            }
+            }.map { row -> ScamLogEntry.fromRow(row) }.singleOrNull()
         }
-
-        logger.debug { "Inserted scam log entry with ID: $insertedId, message: ${scamLogData.messageId}, channel: ${scamLogData.channelId}" }
-
-        return insertedId
     }
 
     /**
@@ -384,19 +363,15 @@ class ScamLogRepository(
     fun updateHumanAnnotations(
         messageId: String,
         humanAnnotationData: HumanAnnotationData
-    ): Boolean {
-        val updatedRows = transaction(database) {
-            ScamLogTable.update({ ScamLogTable.messageId eq messageId }) {
+    ): ScamLogEntry? {
+        return transaction(database) {
+            ScamLogTable.updateReturning(where = { ScamLogTable.messageId eq messageId }) {
                 it[humanVerdict] = humanAnnotationData.humanVerdict
                 it[moderatorDiscordId] = humanAnnotationData.moderatorDiscordId
                 it[moderationTimestamp] = humanAnnotationData.moderationTimestamp
                 it[humanComment] = humanAnnotationData.humanComment
                 it[moderatorPublicKey] = humanAnnotationData.moderatorPublicKey
-            }
+            }.map { r -> ScamLogEntry.fromRow(r) }.singleOrNull()
         }
-
-        logger.debug { "Updated human annotations for message: $messageId, rows affected: $updatedRows" }
-
-        return updatedRows > 0
     }
 }
