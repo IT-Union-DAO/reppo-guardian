@@ -92,6 +92,7 @@ The system SHALL implement a chain of responsibility pattern for processing Disc
 - Accept a list of `SlashCommandHandler` instances injected by Koin
 - Ensure handlers are invoked in registration order
 - Support both new and existing handlers without modification to the chain itself
+- Check permissions before delegating to handlers
 
 #### Scenario: New settings handler in chain
 - **WHEN** `SettingsCommandHandler` is registered as a `@Single` component
@@ -104,3 +105,15 @@ The system SHALL implement a chain of responsibility pattern for processing Disc
 - **THEN** each handler receives commands in sequence
 - **AND** the first matching handler processes the command
 - **AND** remaining handlers are skipped for that command
+
+#### Scenario: System checks permissions before processing slash commands
+- **WHEN** a slash command handler is found that can handle an event
+- **THEN** the system SHALL call the handler's `hasPermission(event)` method
+- **AND** if it returns false, the system SHALL return without processing the command
+- **AND** if it returns true, the system SHALL call the handler's `handle(event)` method
+
+#### Scenario: Handler without permission cannot process command
+- **WHEN** a user without proper permissions executes a slash command
+- **AND** the handler's `hasPermission(event)` method returns false
+- **THEN** the system SHALL return without processing the command
+- **AND** no response SHALL be sent to the user

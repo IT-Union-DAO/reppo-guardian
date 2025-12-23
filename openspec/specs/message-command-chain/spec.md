@@ -1,4 +1,9 @@
-## ADDED Requirements
+# message-command-chain Specification
+
+## Purpose
+The Message Command Chain capability implements the chain of responsibility pattern for processing Discord message commands (context menu commands). It routes incoming message commands to appropriate handlers with built-in permission checking before command execution.
+
+## Requirements
 
 ### Requirement: Message Command Chain Component
 The system SHALL provide a `MessageCommandChain` component that routes message command events to appropriate handlers using the chain of responsibility pattern. The chain SHALL:

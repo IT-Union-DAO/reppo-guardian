@@ -1,4 +1,9 @@
-## ADDED Requirements
+# command-handler-interface Specification
+
+## Purpose
+The Command Handler Interface capability defines a common contract for processing Discord commands across different interaction types (slash commands, message commands, etc.). It provides a unified approach to command handling with built-in permission checking and consistent processing patterns.
+
+## Requirements
 
 ### Requirement: Common Command Handler Interface
 The system SHALL provide a `CommandHandler` interface that defines the common contract for processing Discord commands. All command handlers SHALL extend this interface and implement its methods.
