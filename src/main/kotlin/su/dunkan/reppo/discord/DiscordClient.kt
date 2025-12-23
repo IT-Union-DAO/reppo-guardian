@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.toList
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.config.ApplicationConfig
 import su.dunkan.reppo.discord.strategy.ProcessingStrategy
+import kotlin.reflect.KClass
 
 private val logger = KotlinLogging.logger { }
 
@@ -48,6 +49,14 @@ class DiscordClient(
     private val processingStrategies: List<ProcessingStrategy<out Event>>,
     val client: HttpClient
 ) {
+    // Map to store event types and their corresponding strategies
+    private val strategyMap: Map<KClass<out Event>, ProcessingStrategy<out Event>> =
+        processingStrategies.associateBy { strategy ->
+            // Extract the event type from the strategy's generic parameter
+            strategy::class.supertypes.firstOrNull { it.arguments.isNotEmpty() }
+                ?.arguments?.firstOrNull()?.type?.classifier as? KClass<out Event>
+                ?: throw IllegalStateException("Could not determine event type for strategy ${strategy::class.simpleName}")
+        }
 
     suspend fun initClient() {
         if (discordProperties?.token.isNullOrBlank()) {
@@ -73,59 +82,54 @@ class DiscordClient(
         })
     }
 
+    private inline fun <reified T : Event> getStrategy(): ProcessingStrategy<T>? {
+        @Suppress("UNCHECKED_CAST")
+        return strategyMap[T::class] as? ProcessingStrategy<T>
+    }
+
     private fun registerHandlers(kord: Kord) {
         // Register slash command event listener
-        val slashCommandStrategy = processingStrategies.find { it::class.java.simpleName == "SlashCommandProcessingStrategy" }
+        val slashCommandStrategy = getStrategy<ChatInputCommandInteractionCreateEvent>()
         if (slashCommandStrategy != null) {
-            kord.on<dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent> {
-                @Suppress("UNCHECKED_CAST")
-                val strategy = slashCommandStrategy as ProcessingStrategy<ChatInputCommandInteractionCreateEvent>
+            kord.on<ChatInputCommandInteractionCreateEvent> {
                 logger.debug { "Processing slash command event: ${this.interaction.command.rootName}" }
-                strategy.process(this)
+                slashCommandStrategy.process(this)
             }
         }
 
         // Register message command event listener
-        val messageCommandStrategy = processingStrategies.find { it::class.java.simpleName == "MessageCommandProcessingStrategy" }
+        val messageCommandStrategy = getStrategy<MessageCommandInteractionCreateEvent>()
         if (messageCommandStrategy != null) {
-            kord.on<dev.kord.core.event.interaction.MessageCommandInteractionCreateEvent> {
-                @Suppress("UNCHECKED_CAST")
-                val strategy = messageCommandStrategy as ProcessingStrategy<MessageCommandInteractionCreateEvent>
+            kord.on<MessageCommandInteractionCreateEvent> {
                 logger.debug { "Processing message command event: ${this.interaction.invokedCommandName}" }
-                strategy.process(this)
+                messageCommandStrategy.process(this)
             }
         }
 
         // Register button interaction event listener
-        val buttonInteractionStrategy = processingStrategies.find { it::class.java.simpleName == "ButtonInteractionProcessingStrategy" }
+        val buttonInteractionStrategy = getStrategy<ButtonInteractionCreateEvent>()
         if (buttonInteractionStrategy != null) {
-            kord.on<dev.kord.core.event.interaction.ButtonInteractionCreateEvent> {
-                @Suppress("UNCHECKED_CAST")
-                val strategy = buttonInteractionStrategy as ProcessingStrategy<ButtonInteractionCreateEvent>
+            kord.on<ButtonInteractionCreateEvent> {
                 logger.debug { "Processing button interaction event: ${this.interaction.componentId}" }
-                strategy.process(this)
+                buttonInteractionStrategy.process(this)
             }
         }
 
         // Register guild create event listener
-        val guildCreateStrategy = processingStrategies.find { it::class.java.simpleName == "GuildCreateProcessingStrategy" }
+        val guildCreateStrategy = getStrategy<GuildCreateEvent>()
         if (guildCreateStrategy != null) {
-            kord.on<dev.kord.core.event.guild.GuildCreateEvent> {
-                @Suppress("UNCHECKED_CAST")
-                val strategy = guildCreateStrategy as ProcessingStrategy<GuildCreateEvent>
+            kord.on<GuildCreateEvent> {
                 logger.debug { "Processing guild create event: ${this.guild.name}" }
-                strategy.process(this)
+                guildCreateStrategy.process(this)
             }
         }
 
         // Register message create event listener
-        val messageCreateStrategy = processingStrategies.find { it::class.java.simpleName == "MessageCreateProcessingStrategy" }
+        val messageCreateStrategy = getStrategy<MessageCreateEvent>()
         if (messageCreateStrategy != null) {
-            kord.on<dev.kord.core.event.message.MessageCreateEvent> {
-                @Suppress("UNCHECKED_CAST")
-                val strategy = messageCreateStrategy as ProcessingStrategy<MessageCreateEvent>
+            kord.on<MessageCreateEvent> {
                 logger.debug { "Processing message create event: ${this.message.id}" }
-                strategy.process(this)
+                messageCreateStrategy.process(this)
             }
         }
     }
