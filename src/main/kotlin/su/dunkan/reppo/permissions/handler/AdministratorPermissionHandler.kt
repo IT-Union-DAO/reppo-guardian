@@ -1,7 +1,7 @@
 package su.dunkan.reppo.permissions.handler
 
 import dev.kord.common.entity.Permission
-import dev.kord.core.entity.Member
+import dev.kord.core.cache.data.MemberData
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.permissions.MemberPermissionContext
@@ -21,13 +21,13 @@ class AdministratorPermissionHandler : PermissionEvaluationHandler {
 
     override suspend fun handleEvaluation(
         context: MemberPermissionContext,
-        member: Member
+        member: MemberData
     ): MemberPermissionContext {
         return try {
-            val isAdmin = member.getPermissions().contains(Permission.Administrator)
+            val isAdmin = member.permissions.value?.contains(Permission.Administrator) ?: false
             context.withPermission(UserPermission.ADMINISTRATOR, isAdmin)
         } catch (e: Exception) {
-            logger.warn(e) { "Failed to check administrator permission for user ${member.id} in guild ${member.guildId}" }
+            logger.warn(e) { "Failed to check administrator permission for user ${member.userId} in guild ${member.guildId}" }
             context.withPermission(UserPermission.ADMINISTRATOR, false)
         }
     }

@@ -1,7 +1,7 @@
 package su.dunkan.reppo.discord.command.handlers
 
-import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
-import dev.kord.core.event.interaction.MessageCommandInteractionCreateEvent
+import dev.kord.core.event.Event
+import su.dunkan.reppo.permissions.MemberPermissionContext
 
 /**
  * CommandHandler defines the common contract for processing Discord commands.
@@ -14,7 +14,7 @@ import dev.kord.core.event.interaction.MessageCommandInteractionCreateEvent
  *
  * @param T The type of interaction event this handler processes
  */
-interface CommandHandler<T : Any> {
+interface CommandHandler<T> where T : Event {
     /**
      * Determines whether this handler can process the given command event.
      *
@@ -31,5 +31,8 @@ interface CommandHandler<T : Any> {
      *
      * @param event The command event from Discord
      */
-    suspend fun handle(event: T)
+    suspend fun handle(event: T, permissionsContext: MemberPermissionContext)
+
+
+    suspend fun hasPermission(permissionsContext: MemberPermissionContext): Boolean
 }

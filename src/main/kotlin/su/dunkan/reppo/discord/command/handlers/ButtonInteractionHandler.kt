@@ -8,6 +8,7 @@ import dev.kord.rest.builder.message.embed
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.dal.ScamLogRepository
+import su.dunkan.reppo.permissions.MemberPermissionContext
 import su.dunkan.reppo.permissions.PermissionEvaluator
 import kotlin.time.Clock
 
@@ -22,7 +23,7 @@ import kotlin.time.Clock
 class ButtonInteractionHandler(
     private val scamLogRepository: ScamLogRepository,
     private val permissionEvaluator: PermissionEvaluator
-) {
+) : CommandHandler<ButtonInteractionCreateEvent> {
     private val logger = KotlinLogging.logger { }
 
     /**
@@ -31,7 +32,7 @@ class ButtonInteractionHandler(
      * @param event The button interaction event from Discord
      * @return true if this handler can process the event, false otherwise
      */
-    fun canHandle(event: ButtonInteractionCreateEvent): Boolean {
+    override fun canHandle(event: ButtonInteractionCreateEvent): Boolean {
         val componentId = event.interaction.componentId
         return componentId.startsWith("safe-") || componentId.startsWith("scam-")
     }
@@ -44,15 +45,10 @@ class ButtonInteractionHandler(
      *
      * @param event The button interaction event from Discord
      */
-    suspend fun handle(event: ButtonInteractionCreateEvent) {
+    override suspend fun handle(event: ButtonInteractionCreateEvent, permissionsContext: MemberPermissionContext) {
         val interaction = event.interaction
         val componentId = interaction.componentId
 
-        // Check permissions using the new permission checking mechanism
-        if (!permissionEvaluator.hasPermission(event)) {
-            interaction.respondEphemeral { content = "You don't have permission to use this interaction." }
-            return
-        }
 
         // Extract message ID from component ID (format: "safe-123456789" or "scam-123456789")
         val messageId = componentId.substringAfter("-")
@@ -69,7 +65,7 @@ class ButtonInteractionHandler(
             messageId = messageId,
             humanAnnotationData = ScamLogRepository.HumanAnnotationData(
                 humanVerdict = verdict,
-                moderatorDiscordId = member.id.toString(),
+                moderatorDiscordId = permissionsContext.userId,
                 moderationTimestamp = Clock.System.now()
             )
         ) ?: run {
@@ -81,7 +77,11 @@ class ButtonInteractionHandler(
         }
         // Send confirmation response
         sendConfirmationResponse(interaction, logEntry, logEntry.id)
-        logger.info { "Updated scam log for message $messageId with human verdict: $verdict by moderator ${member.id}" }
+        logger.info { "Updated scam log for message $messageId with human verdict: $verdict by moderator ${permissionsContext.userId}" }
+    }
+
+    override suspend fun hasPermission(permissions: MemberPermissionContext): Boolean {
+        return permissions.isAdmin() || permissions.isModerator()
     }
 
 

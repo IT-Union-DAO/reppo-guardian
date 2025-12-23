@@ -1,6 +1,6 @@
 package su.dunkan.reppo.permissions.handler
 
-import dev.kord.core.entity.Member
+import dev.kord.core.cache.data.MemberData
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.dal.ManagerRepository
@@ -23,14 +23,14 @@ class ModeratorPermissionHandler(
 
     override suspend fun handleEvaluation(
         context: MemberPermissionContext,
-        member: Member
+        member: MemberData
     ): MemberPermissionContext {
         return try {
             val isModerator = managerRepository.getManagers(context.guildId)
-                .any { it.userId == member.id.toString() }
+                .any { it.userId == member.userId.toString() }
             context.withPermission(UserPermission.MODERATOR, isModerator)
         } catch (e: Exception) {
-            logger.warn(e) { "Failed to check moderator status for user ${member.id} in guild ${member.guildId}" }
+            logger.warn(e) { "Failed to check moderator status for user ${member.userId} in guild ${member.guildId}" }
             context.withPermission(UserPermission.MODERATOR, false)
         }
     }

@@ -17,3 +17,4 @@ import dev.kord.core.entity.Message
 fun Message.extractEmbeddedMessageId(): String? {
     return this.embeds.firstOrNull()?.data?.fields?.value?.find { it.name == AppConstants.EMBED_MESSAGE_ID_FIELD }?.value
 }
+

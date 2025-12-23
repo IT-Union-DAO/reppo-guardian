@@ -1,4 +1,4 @@
-package su.dunkan.reppo.discord.command.handlers
+package su.dunkan.reppo.discord.command.handlers.slash
 
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -36,18 +36,17 @@ class SlashCommandChain(
         val commandName = event.interaction.command.rootName
         logger.debug { "Processing slash command: /$commandName" }
 
-        // Check permissions before processing
-        if (!permissionEvaluator.hasPermission(event)) {
-            logger.debug { "Permission denied for /$commandName" }
-            // TODO: Implement proper permission handling for slash commands
-            return
-        }
+        val memberData = event.interaction.data.member.value ?: return
 
         // Iterate through handlers to find one that can handle this command
         for (handler in handlers) {
             if (handler.canHandle(event)) {
-                logger.debug { "Handler matched for /$commandName" }
-                handler.handle(event)
+                val context = permissionEvaluator.evaluatePermissions(memberData)
+                if (handler.hasPermission(context)) {
+                    logger.debug { "Handler matched for /$commandName" }
+                    handler.handle(event, context)
+                }
+                logger.debug { "Insufficient permissions for $memberData /$commandName" }
                 return
             }
         }

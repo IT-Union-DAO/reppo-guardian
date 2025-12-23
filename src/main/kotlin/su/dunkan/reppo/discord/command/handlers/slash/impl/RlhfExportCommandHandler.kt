@@ -1,4 +1,4 @@
-package su.dunkan.reppo.discord.command.handlers
+package su.dunkan.reppo.discord.command.handlers.slash.impl
 
 import dev.kord.core.behavior.channel.createMessage
 import dev.kord.core.behavior.interaction.response.respond
@@ -8,7 +8,8 @@ import io.ktor.client.request.forms.*
 import io.ktor.utils.io.jvm.javaio.*
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.dal.ScamLogRepository
-import su.dunkan.reppo.permissions.PermissionEvaluator
+import su.dunkan.reppo.discord.command.handlers.slash.SlashCommandHandler
+import su.dunkan.reppo.permissions.MemberPermissionContext
 import java.io.ByteArrayInputStream
 import java.io.File
 import kotlin.time.ExperimentalTime
@@ -21,8 +22,7 @@ import kotlin.time.ExperimentalTime
 @Single
 @OptIn(ExperimentalTime::class)
 class RlhfExportCommandHandler(
-    private val scamLogRepository: ScamLogRepository,
-    private val permissionEvaluator: PermissionEvaluator
+    private val scamLogRepository: ScamLogRepository
 ) : SlashCommandHandler {
     private val logger = KotlinLogging.logger { }
 
@@ -30,30 +30,19 @@ class RlhfExportCommandHandler(
         return event.interaction.command.rootName == "rlhf-export"
     }
 
-    override suspend fun handle(event: ChatInputCommandInteractionCreateEvent) {
+    override suspend fun handle(
+        event: ChatInputCommandInteractionCreateEvent,
+        permissionsContext: MemberPermissionContext
+    ) {
         val interaction = event.interaction
-        logger.info { "RLHF export command received from user ${interaction.user.id}" }
+        logger.info { "RLHF export command received from user ${permissionsContext.userId}" }
 
         // Defer the response to allow time for processing
         val response = interaction.deferEphemeralResponse()
-        var guildId = interaction.data.guildId.value ?: run {
-            response.respond {
-                content = "This command can only be used in a guild."
-            }
-            return
-        }
-        
-        // Check permissions using the new permission checking mechanism
-        if (!permissionEvaluator.hasPermission(event)) {
-            response.respond {
-                content = "You don't have permission to use this command."
-            }
-            return
-        }
 
         try {
             // Get annotated scam logs as JSONL
-            val jsonlLines = scamLogRepository.getAnnotatedScamLogsAsJsonl(guildId.toString())
+            val jsonlLines = scamLogRepository.getAnnotatedScamLogsAsJsonl(permissionsContext.guildId)
 
             if (jsonlLines.isEmpty()) {
                 response.respond {
@@ -81,12 +70,16 @@ class RlhfExportCommandHandler(
                 content = "RLHF dataset export completed successfully! Check the file above."
             }
 
-            logger.info { "RLHF export completed for guild ${guildId} with ${jsonlLines.size} entries" }
+            logger.info { "RLHF export completed for guild ${permissionsContext.guildId} with ${jsonlLines.size} entries" }
         } catch (e: Exception) {
-            logger.error(e) { "Failed to export RLHF dataset for guild ${guildId}" }
+            logger.error(e) { "Failed to export RLHF dataset for guild ${permissionsContext.guildId}" }
             response.respond {
                 content = "Failed to export RLHF dataset: ${e.message}"
             }
         }
+    }
+
+    override suspend fun hasPermission(permissions: MemberPermissionContext): Boolean {
+        return permissions.isAdmin()
     }
 }

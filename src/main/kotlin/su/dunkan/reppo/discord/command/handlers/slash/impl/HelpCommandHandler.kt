@@ -1,4 +1,4 @@
-package su.dunkan.reppo.discord.command.handlers
+package su.dunkan.reppo.discord.command.handlers.slash.impl
 
 import dev.kord.core.behavior.interaction.response.respond
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
@@ -6,6 +6,8 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.dal.SettingKeys
 import su.dunkan.reppo.dal.SettingsRepository
+import su.dunkan.reppo.discord.command.handlers.slash.SlashCommandHandler
+import su.dunkan.reppo.permissions.MemberPermissionContext
 import kotlin.math.max
 
 private val logger = KotlinLogging.logger { }
@@ -42,6 +44,7 @@ class HelpCommandHandler(
         return event.interaction.command.rootName == "help"
     }
 
+
     /**
      * Handles the `/help` command by sending a welcome message and command instructions.
      *
@@ -53,7 +56,10 @@ class HelpCommandHandler(
      *
      * @param event The slash command event from Discord
      */
-    override suspend fun handle(event: ChatInputCommandInteractionCreateEvent) {
+    override suspend fun handle(
+        event: ChatInputCommandInteractionCreateEvent,
+        permissionsContext: MemberPermissionContext
+    ) {
         // Defer an ephemeral response (visible only to caller, required by Discord within 3 seconds)
         val response = event.interaction.deferEphemeralResponse()
 
@@ -99,6 +105,10 @@ $statusDisplay
         }
 
         logger.debug { "Help command response sent" }
+    }
+
+    override suspend fun hasPermission(permissions: MemberPermissionContext): Boolean {
+        return permissions.isAdmin()
     }
 
     /**

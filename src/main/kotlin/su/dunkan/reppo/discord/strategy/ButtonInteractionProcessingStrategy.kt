@@ -4,6 +4,7 @@ import dev.kord.core.event.interaction.ButtonInteractionCreateEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.discord.command.handlers.ButtonInteractionHandler
+import su.dunkan.reppo.permissions.PermissionEvaluator
 
 private val logger = KotlinLogging.logger { }
 
@@ -15,16 +16,19 @@ private val logger = KotlinLogging.logger { }
  */
 @Single
 class ButtonInteractionProcessingStrategy(
-    private val buttonInteractionHandler: ButtonInteractionHandler
+    private val buttonInteractionHandler: ButtonInteractionHandler,
+    private val permissionEvaluator: PermissionEvaluator
 ) : ProcessingStrategy<ButtonInteractionCreateEvent> {
-    
+
     override fun canHandle(event: ButtonInteractionCreateEvent): Boolean {
         // Delegate to the button interaction handler's canHandle method
         return buttonInteractionHandler.canHandle(event)
     }
-    
+
     override suspend fun process(event: ButtonInteractionCreateEvent) {
         logger.debug { "Processing button interaction event: ${event.interaction.componentId}" }
-        buttonInteractionHandler.handle(event)
+        var memberData = event.interaction.data.member.value ?: return
+        val context = permissionEvaluator.evaluatePermissions(memberData)
+        buttonInteractionHandler.handle(event, context)
     }
 }

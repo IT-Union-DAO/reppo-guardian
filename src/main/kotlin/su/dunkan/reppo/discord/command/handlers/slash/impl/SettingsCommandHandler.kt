@@ -1,15 +1,18 @@
-package su.dunkan.reppo.discord.command.handlers
+package su.dunkan.reppo.discord.command.handlers.slash.impl
 
 import dev.kord.common.entity.Permission
 import dev.kord.common.entity.Snowflake
 import dev.kord.core.behavior.interaction.response.DeferredEphemeralMessageInteractionResponseBehavior
 import dev.kord.core.behavior.interaction.response.respond
+import dev.kord.core.entity.interaction.SubCommand
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.dal.ManagerRepository
 import su.dunkan.reppo.dal.SettingKeys
 import su.dunkan.reppo.dal.SettingsRepository
+import su.dunkan.reppo.discord.command.handlers.slash.SlashCommandHandler
+import su.dunkan.reppo.permissions.MemberPermissionContext
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -60,7 +63,10 @@ class SettingsCommandHandler(
      * @param event The slash command interaction event
      */
     @ExperimentalTime
-    override suspend fun handle(event: ChatInputCommandInteractionCreateEvent) {
+    override suspend fun handle(
+        event: ChatInputCommandInteractionCreateEvent,
+        permissionsContext: MemberPermissionContext
+    ) {
         logger.debug { "Processing /settings command" }
 
         // Defer an ephemeral response first (visible only to caller, required by Discord within 3 seconds)
@@ -82,16 +88,6 @@ class SettingsCommandHandler(
         // Note: Using toString() as Kotlin flow analysis doesn't recognize the null check
         val guildId = Snowflake(guildIdValue.toString())
 
-        // Verify user has Administrator permission
-        if (!isGuildAdmin(event, guildId)) {
-            val userId = event.interaction.user.id
-            logger.info { "Permission denied for /settings: userId=$userId, guildId=$guildId" }
-            response.respond {
-                content = "⚠️ This command requires Administrator permission."
-            }
-            return
-        }
-
         // User is authorized - log and process command
         val timestamp = Clock.System.now()
         logger.info { "SETTINGS_COMMAND: user=${event.interaction.user.id}, guild=$guildId, timestamp=$timestamp" }
@@ -105,6 +101,10 @@ class SettingsCommandHandler(
         }
 
         logger.debug { "Settings command processing completed" }
+    }
+
+    override suspend fun hasPermission(permissions: MemberPermissionContext): Boolean {
+        return permissions.isAdmin()
     }
 
     /**
@@ -259,7 +259,7 @@ class SettingsCommandHandler(
     private fun getSubcommandName(event: ChatInputCommandInteractionCreateEvent): String? {
         // Check if the command is a SubCommand instance
         val command = event.interaction.command
-        if (command is dev.kord.core.entity.interaction.SubCommand) {
+        if (command is SubCommand) {
             return command.name
         }
 
@@ -292,7 +292,7 @@ class SettingsCommandHandler(
         try {
             // Check if the command is a SubCommand instance
             val command = event.interaction.command
-            if (command !is dev.kord.core.entity.interaction.SubCommand) {
+            if (command !is SubCommand) {
                 logger.error { "Command is not a SubCommand for moderator-set" }
                 return null
             }
@@ -328,7 +328,7 @@ class SettingsCommandHandler(
         try {
             // Check if the command is a SubCommand instance
             val command = event.interaction.command
-            if (command !is dev.kord.core.entity.interaction.SubCommand) {
+            if (command !is SubCommand) {
                 logger.error { "Command is not a SubCommand for openrouter-key-set" }
                 return null
             }
@@ -412,7 +412,7 @@ class SettingsCommandHandler(
         try {
             // Check if the command is a SubCommand instance
             val command = event.interaction.command
-            if (command !is dev.kord.core.entity.interaction.SubCommand) {
+            if (command !is SubCommand) {
                 logger.error { "Command is not a SubCommand for shadow-channel-set" }
                 return null
             }

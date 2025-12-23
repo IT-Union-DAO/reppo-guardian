@@ -1,6 +1,6 @@
 package su.dunkan.reppo.permissions.handler
 
-import dev.kord.core.entity.Member
+import dev.kord.core.cache.data.MemberData
 import su.dunkan.reppo.permissions.MemberPermissionContext
 import su.dunkan.reppo.permissions.UserPermission
 
@@ -27,6 +27,6 @@ interface PermissionEvaluationHandler {
      */
     suspend fun handleEvaluation(
         context: MemberPermissionContext,
-        member: Member
+        member: MemberData
     ): MemberPermissionContext
 }

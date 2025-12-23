@@ -1,6 +1,6 @@
 package su.dunkan.reppo.permissions
 
-import dev.kord.core.entity.Member
+import dev.kord.core.cache.data.MemberData
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,7 +39,7 @@ class PermissionEvaluator(
      * @param member The Discord member to evaluate permissions for
      * @return A MemberPermissionContext with evaluated permissions
      */
-    suspend fun evaluatePermissions(member: Member): MemberPermissionContext {
+    suspend fun evaluatePermissions(member: MemberData): MemberPermissionContext {
         val cacheKey = createCacheKey(member)
 
         // Check cache first
@@ -67,8 +67,8 @@ class PermissionEvaluator(
      * @param member The Discord member
      * @return A cache key in the format "permission_context_${guildId}_${userId}"
      */
-    private fun createCacheKey(member: Member): String {
-        return "permission_context_${member.guildId}_${member.id}"
+    private fun createCacheKey(member: MemberData): String {
+        return "permission_context_${member.guildId}_${member.userId}"
     }
 
     /**

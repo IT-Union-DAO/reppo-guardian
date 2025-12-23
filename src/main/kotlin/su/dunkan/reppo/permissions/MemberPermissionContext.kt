@@ -1,6 +1,6 @@
 package su.dunkan.reppo.permissions
 
-import dev.kord.core.entity.Member
+import dev.kord.core.cache.data.MemberData
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -57,10 +57,10 @@ data class MemberPermissionContext(
          * @param member The Discord member
          * @return A new MemberPermissionContext with basic information populated
          */
-        fun fromMember(member: Member): MemberPermissionContext {
+        fun fromMember(member: MemberData): MemberPermissionContext {
             return MemberPermissionContext(
                 guildId = member.guildId.toString(),
-                userId = member.id.toString(),
+                userId = member.userId.toString(),
                 evaluatedAt = Instant.fromEpochMilliseconds(System.currentTimeMillis())
             )
         }

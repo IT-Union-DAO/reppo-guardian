@@ -3,7 +3,7 @@ package su.dunkan.reppo.discord.strategy
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
-import su.dunkan.reppo.discord.command.handlers.SlashCommandChain
+import su.dunkan.reppo.discord.command.handlers.slash.SlashCommandChain
 
 private val logger = KotlinLogging.logger { }
 
@@ -17,12 +17,12 @@ private val logger = KotlinLogging.logger { }
 class SlashCommandProcessingStrategy(
     private val slashCommandChain: SlashCommandChain
 ) : ProcessingStrategy<ChatInputCommandInteractionCreateEvent> {
-    
+
     override fun canHandle(event: ChatInputCommandInteractionCreateEvent): Boolean {
         // This strategy handles all slash command events
         return true
     }
-    
+
     override suspend fun process(event: ChatInputCommandInteractionCreateEvent) {
         logger.debug { "Processing slash command event: ${event.interaction.command.rootName}" }
         slashCommandChain.processCommand(event)
