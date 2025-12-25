@@ -1,7 +1,6 @@
 package su.dunkan.reppo.config
 
 import io.ktor.client.*
-import io.ktor.client.engine.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.serialization.kotlinx.json.*
 import org.koin.core.annotation.ComponentScan
@@ -20,9 +19,10 @@ class ApplicationConfig {
             install(ContentNegotiation) {
                 json()
             }
-            engine {
-                proxy = ProxyBuilder.socks("localhost", 1081)
-            }
+//Proxy configuration for those lucky devils like me, who were spawned in wrong place and in wrong time
+//            engine {
+//                proxy = ProxyBuilder.socks("localhost", 1081)
+//            }
         }
     }
 
