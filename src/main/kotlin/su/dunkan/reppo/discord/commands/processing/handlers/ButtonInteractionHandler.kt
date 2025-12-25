@@ -1,4 +1,4 @@
-package su.dunkan.reppo.discord.commands.registration.handlers
+package su.dunkan.reppo.discord.commands.processing.handlers
 
 import dev.kord.core.behavior.interaction.respondEphemeral
 import dev.kord.core.behavior.interaction.response.edit
@@ -9,7 +9,6 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.db.repository.ScamLogRepository
 import su.dunkan.reppo.discord.acl.MemberPermissionContext
-import su.dunkan.reppo.discord.acl.PermissionEvaluator
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -22,8 +21,7 @@ import kotlin.time.ExperimentalTime
 @Single
 @OptIn(ExperimentalTime::class)
 class ButtonInteractionHandler(
-    private val scamLogRepository: ScamLogRepository,
-    private val permissionEvaluator: PermissionEvaluator
+    private val scamLogRepository: ScamLogRepository
 ) : CommandHandler<ButtonInteractionCreateEvent> {
     private val logger = KotlinLogging.logger { }
 

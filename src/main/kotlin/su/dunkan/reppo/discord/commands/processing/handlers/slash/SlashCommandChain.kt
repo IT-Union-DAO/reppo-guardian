@@ -1,10 +1,9 @@
-package su.dunkan.reppo.discord.commands.registration.handlers.slash
+package su.dunkan.reppo.discord.commands.processing.handlers.slash
 
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.discord.acl.PermissionEvaluator
-import su.dunkan.reppo.discord.acl.handler.PermissionEvaluationHandler
 
 private val logger = KotlinLogging.logger { }
 
@@ -19,8 +18,7 @@ private val logger = KotlinLogging.logger { }
 @Single
 class SlashCommandChain(
     private val handlers: List<SlashCommandHandler>,
-    private val permissionEvaluator: PermissionEvaluator,
-    private val permissionHandler: PermissionEvaluationHandler,
+    private val permissionEvaluator: PermissionEvaluator
 ) {
     /**
      * Routes a slash command event through the handler chain.

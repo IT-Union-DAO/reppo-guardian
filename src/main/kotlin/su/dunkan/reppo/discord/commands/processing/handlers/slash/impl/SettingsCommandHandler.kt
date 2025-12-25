@@ -1,4 +1,4 @@
-package su.dunkan.reppo.discord.commands.registration.handlers.slash.impl
+package su.dunkan.reppo.discord.commands.processing.handlers.slash.impl
 
 import dev.kord.common.entity.Permission
 import dev.kord.common.entity.Snowflake
@@ -12,7 +12,7 @@ import su.dunkan.reppo.db.SettingKeys
 import su.dunkan.reppo.db.repository.ManagerRepository
 import su.dunkan.reppo.db.repository.SettingsRepository
 import su.dunkan.reppo.discord.acl.MemberPermissionContext
-import su.dunkan.reppo.discord.commands.registration.handlers.slash.SlashCommandHandler
+import su.dunkan.reppo.discord.commands.processing.handlers.slash.SlashCommandHandler
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 

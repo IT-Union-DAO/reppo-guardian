@@ -1,7 +1,7 @@
-package su.dunkan.reppo.discord.commands.registration.handlers.slash
+package su.dunkan.reppo.discord.commands.processing.handlers.slash
 
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
-import su.dunkan.reppo.discord.commands.registration.handlers.CommandHandler
+import su.dunkan.reppo.discord.commands.processing.handlers.CommandHandler
 
 /**
  * SlashCommandHandler defines the contract for processing Discord slash commands.

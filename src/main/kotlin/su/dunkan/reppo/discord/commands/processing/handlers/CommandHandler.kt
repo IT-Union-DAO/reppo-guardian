@@ -1,4 +1,4 @@
-package su.dunkan.reppo.discord.commands.registration.handlers
+package su.dunkan.reppo.discord.commands.processing.handlers
 
 import dev.kord.core.event.Event
 import su.dunkan.reppo.discord.acl.MemberPermissionContext

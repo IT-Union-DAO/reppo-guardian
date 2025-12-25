@@ -3,7 +3,7 @@ package su.dunkan.reppo.discord.commands.processing
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
-import su.dunkan.reppo.discord.commands.registration.handlers.slash.SlashCommandChain
+import su.dunkan.reppo.discord.commands.processing.handlers.slash.SlashCommandChain
 
 private val logger = KotlinLogging.logger { }
 

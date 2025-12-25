@@ -1,4 +1,4 @@
-package su.dunkan.reppo.discord.commands.registration.handlers.slash.impl
+package su.dunkan.reppo.discord.commands.processing.handlers.slash.impl
 
 import dev.kord.core.behavior.interaction.response.respond
 import dev.kord.core.event.interaction.ChatInputCommandInteractionCreateEvent
@@ -7,7 +7,7 @@ import org.koin.core.annotation.Single
 import su.dunkan.reppo.db.SettingKeys
 import su.dunkan.reppo.db.repository.SettingsRepository
 import su.dunkan.reppo.discord.acl.MemberPermissionContext
-import su.dunkan.reppo.discord.commands.registration.handlers.slash.SlashCommandHandler
+import su.dunkan.reppo.discord.commands.processing.handlers.slash.SlashCommandHandler
 import kotlin.math.max
 
 private val logger = KotlinLogging.logger { }

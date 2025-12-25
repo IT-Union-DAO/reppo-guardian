@@ -4,7 +4,7 @@ import dev.kord.core.event.interaction.ButtonInteractionCreateEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.discord.acl.PermissionEvaluator
-import su.dunkan.reppo.discord.commands.registration.handlers.ButtonInteractionHandler
+import su.dunkan.reppo.discord.commands.processing.handlers.ButtonInteractionHandler
 
 private val logger = KotlinLogging.logger { }
 

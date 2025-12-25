@@ -4,7 +4,7 @@ import dev.kord.common.entity.InteractionType
 import dev.kord.core.event.message.MessageCreateEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.core.annotation.Single
-import su.dunkan.reppo.ai.MessageEvaluator
+import su.dunkan.reppo.ai.LlmEvaluator
 import su.dunkan.reppo.ai.ScamVerdict
 import su.dunkan.reppo.discord.service.ShadowCopyService
 
@@ -17,7 +17,7 @@ private val logger = KotlinLogging.logger { }
  */
 @Single
 class MessageCreateProcessingStrategy(
-    private val messageEvaluator: MessageEvaluator,
+    private val llmEvaluator: LlmEvaluator,
     private val shadowCopyHandler: ShadowCopyService
 ) : ProcessingStrategy<MessageCreateEvent> {
 
@@ -56,7 +56,7 @@ class MessageCreateProcessingStrategy(
         logger.debug { "Processing message: id=${message.id}, author=${message.author?.username}" }
 
         // Evaluate the message using the LLM
-        val evaluationResult = messageEvaluator.evaluate(guild.id.toString(), message.data.content)
+        val evaluationResult = llmEvaluator.evaluate(guild.id.toString(), message.data.content)
 
         // Check if the message was flagged as SCAM
         if (evaluationResult.verdict == ScamVerdict.SCAM) {

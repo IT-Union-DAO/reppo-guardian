@@ -1,4 +1,4 @@
-package su.dunkan.reppo.discord.commands.registration.handlers.slash.impl
+package su.dunkan.reppo.discord.commands.processing.handlers.slash.impl
 
 import dev.kord.core.behavior.channel.createMessage
 import dev.kord.core.behavior.interaction.response.respond
@@ -9,7 +9,7 @@ import io.ktor.utils.io.jvm.javaio.*
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.db.repository.ScamLogRepository
 import su.dunkan.reppo.discord.acl.MemberPermissionContext
-import su.dunkan.reppo.discord.commands.registration.handlers.slash.SlashCommandHandler
+import su.dunkan.reppo.discord.commands.processing.handlers.slash.SlashCommandHandler
 import java.io.ByteArrayInputStream
 import java.io.File
 import kotlin.time.ExperimentalTime

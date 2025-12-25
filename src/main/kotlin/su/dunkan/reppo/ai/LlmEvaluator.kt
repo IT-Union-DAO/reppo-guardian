@@ -21,7 +21,7 @@ import su.dunkan.reppo.db.repository.SettingsRepository
  * @property settingsRepository Repository for accessing OpenRouter API key settings
  */
 @Single
-class MessageEvaluator(
+class LlmEvaluator(
     private val settingsRepository: SettingsRepository
 ) {
     private val logger = KotlinLogging.logger {}
