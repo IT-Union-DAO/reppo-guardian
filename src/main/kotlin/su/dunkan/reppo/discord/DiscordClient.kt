@@ -17,7 +17,7 @@ import io.ktor.client.*
 import kotlinx.coroutines.flow.toList
 import org.koin.core.annotation.Single
 import su.dunkan.reppo.config.ApplicationConfig
-import su.dunkan.reppo.discord.strategy.ProcessingStrategy
+import su.dunkan.reppo.discord.commands.processing.ProcessingStrategy
 import kotlin.reflect.KClass
 
 private val logger = KotlinLogging.logger { }
