@@ -7,6 +7,8 @@ set -e
 
 # Configuration
 SERVICE_NAME="reppo-guardian"
+# For GitHub Container Registry (GHCR): set DOCKER_REPO=ghcr.io/IT-Union-DAO/reppo-guardian
+# For Docker Hub: set DOCKER_REPO=reppo/reppo-guardian
 DOCKER_IMAGE="${DOCKER_REPO:-reppo/reppo-guardian}"
 TAG="${1:-latest}"
 

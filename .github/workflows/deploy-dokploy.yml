@@ -20,6 +20,19 @@ on:
 
 env:
   DOCKER_IMAGE_NAME: reppo-guardian
+  # For GitHub Container Registry (GHCR): set DOCKER_REPO to ghcr.io/IT-Union-DAO/reppo-guardian
+  # For Docker Hub: set DOCKER_REPO to reppo/reppo-guardian
+
+# Required GitHub Secrets:
+#   DOCKER_USERNAME: GitHub username for GHCR, or Docker Hub username
+#   DOCKER_PASSWORD: GitHub Personal Access Token (write:packages) for GHCR, or Docker Hub access token
+#   DOCKER_REPO: Container repository path (e.g., "ghcr.io/IT-Union-DAO/reppo-guardian" or "reppo/reppo-guardian")
+# Optional:
+#   DOKPLOY_WEBHOOK_URL: Webhook URL for automated deployments (preferred)
+#   DOKPLOY_HOST: SSH hostname for Dokploy server
+#   DOKPLOY_USER: SSH username for Dokploy server
+#   DOKPLOY_KEY: SSH private key for Dokploy server
+#   DOCKER_REGISTRY_URL: Registry URL for SSH login (default: https://index.docker.io/v1, for GHCR: ghcr.io)
 
 jobs:
   deploy:
@@ -33,11 +46,13 @@ jobs:
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
       
-    - name: Log in to Docker Hub
+    - name: Log in to Container Registry
       uses: docker/login-action@v3
       with:
         username: ${{ secrets.DOCKER_USERNAME }}
         password: ${{ secrets.DOCKER_PASSWORD }}
+        # For GHCR: username is GitHub username, password is GitHub Personal Access Token with write:packages scope
+        # For Docker Hub: username is Docker Hub username, password is Docker Hub access token
         
     - name: Determine image tag
       id: tag
@@ -75,19 +90,26 @@ jobs:
         key: ${{ secrets.DOKPLOY_KEY }}
         script: |
           echo "Deploying ${{ env.DOCKER_IMAGE_NAME }} with tag ${{ steps.tag.outputs.IMAGE_TAG }}"
-          # Pull the latest image
-          docker pull ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}
-          
-          # Restart the service using docker-compose or dokploy commands
-          # This would depend on your specific Dokploy setup
-          if [ -f "/etc/dokploy/services/${{ env.DOCKER_IMAGE_NAME }}/docker-compose.yml" ]; then
-            cd "/etc/dokploy/services/${{ env.DOCKER_IMAGE_NAME }}"
-            docker-compose pull
-            docker-compose up -d
-          else
-            echo "Service configuration not found. Please configure Dokploy service first."
-            exit 1
-          fi
+           # Log in to container registry (required for private GHCR images)
+           if [ -n "${{ secrets.DOCKER_REGISTRY_URL }}" ]; then
+             echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin ${{ secrets.DOCKER_REGISTRY_URL }}
+           else
+             echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
+           fi
+           
+           # Pull the latest image
+           docker pull ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}
+           
+           # Restart the service using docker-compose or dokploy commands
+           # This would depend on your specific Dokploy setup
+           if [ -f "/etc/dokploy/services/${{ env.DOCKER_IMAGE_NAME }}/docker-compose.yml" ]; then
+             cd "/etc/dokploy/services/${{ env.DOCKER_IMAGE_NAME }}"
+             docker-compose pull
+             docker-compose up -d
+           else
+             echo "Service configuration not found. Please configure Dokploy service first."
+             exit 1
+           fi
           
     - name: Deploy notification (simulation)
       if: ${{ secrets.DOKPLOY_WEBHOOK_URL == '' && secrets.DOKPLOY_HOST == '' }}

@@ -1,10 +1,10 @@
 # Discord Anti-Scam Bot Dockerfile
 # Based on tg-admin bot patterns for deployment
 
-FROM openjdk:21-jdk-slim
+FROM eclipse-temurin:21-jdk-alpine
 
 # Install curl for health checks
-RUN apt-get update && apt-get install -y curl
+RUN apk add --no-cache curl
 
 # Set working directory
 WORKDIR /app
@@ -13,8 +13,8 @@ WORKDIR /app
 COPY build/libs/reppo-guardian-all.jar app.jar
 
 # Create non-root user for security
-RUN addgroup --system --gid 1001 botgroup && \
-    adduser --system --uid 1001 --gid 1001 botuser
+RUN addgroup -S -g 1001 botgroup && \
+    adduser -S -u 1001 -G botgroup botuser
 
 # Create directories for data persistence
 RUN mkdir -p /app/data /app/dataset && \

@@ -6,8 +6,10 @@ service:
   description: "Discord Anti-Scam Bot with AI-powered scam detection"
 
 # Docker configuration
+# For GitHub Container Registry (GHCR): ghcr.io/IT-Union-DAO/reppo-guardian
+# For Docker Hub: reppo/reppo-guardian
 docker:
-  image: reppo/reppo-guardian
+  image: ghcr.io/IT-Union-DAO/reppo-guardian
   tag: latest
   
 # Environment variables (will be configured in Dokploy UI)
