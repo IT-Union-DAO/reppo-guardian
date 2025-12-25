@@ -11,6 +11,7 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import org.koin.core.annotation.Single
 import su.dunkan._database.tables.SettingsTable
+import su.dunkan.reppo.config.EnvironmentConfig
 import java.util.concurrent.ConcurrentHashMap
 import java.util.*
 import javax.crypto.Cipher
@@ -50,7 +51,10 @@ private val logger = KotlinLogging.logger {}
  * @param database The Exposed database instance injected by Koin
  */
 @Single
-class SettingsRepository(private val database: Database) {
+class SettingsRepository(
+    private val database: Database,
+    private val environmentConfig: EnvironmentConfig
+) {
 
     /**
      * Set of setting keys that require encryption.
@@ -290,7 +294,7 @@ class SettingsRepository(private val database: Database) {
      * @throws IllegalStateException if the environment variable is missing or invalid
      */
     private fun loadMasterKey(): SecretKey {
-        val keyBase64 = System.getenv("SETTINGS_ENCRYPTION_KEY")
+        val keyBase64 = environmentConfig.settingsEncryptionKey
             ?: throw IllegalStateException(
                 "SETTINGS_ENCRYPTION_KEY environment variable is not set. " +
                         "Generate a key with: openssl rand -base64 32"

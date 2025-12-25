@@ -1,35 +1,26 @@
 services:
-#  discord-bot:
-#    build: .
-#    container_name: reppo-guardian-bot
-#    restart: unless-stopped
-#    environment:
-#      - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN}
-#      - SHADOW_COPY_CHANNEL_ID=${SHADOW_COPY_CHANNEL_ID}
-#      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
-#      - OPENROUTER_BASE_URL=${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
-#      - DATASET_PATH=${DATASET_PATH:-/app/dataset}
-#      - DATABASE_URL=jdbc:sqlite:/app/data/reppo_guardian.db
-#    volumes:
-#      - ./dataset:/app/dataset
-#      - ./data:/app/data
-#    depends_on:
-#      - sqlite
-#    networks:
-#      - bot-network
-
-  sqlite:
-    image: keinos/sqlite3:latest
-    container_name: reppo-guardian-db
+  discord-bot:
+    build: .
+    container_name: reppo-guardian-bot
     restart: unless-stopped
     environment:
-      - USER_SQLITE=sqlite
-      - GROUP_SQLITE=sqlite
+      - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN}
+      - SHADOW_COPY_CHANNEL_ID=${SHADOW_COPY_CHANNEL_ID}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - OPENROUTER_BASE_URL=${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      - DATASET_PATH=${DATASET_PATH:-/app/dataset}
+      - SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY}
     volumes:
-      - ./data:/data/:rw
+      - ./dataset:/app/dataset
+      - ./data:/app/data
     networks:
       - bot-network
-    command: ["sleep", "infinity"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
 networks:
   bot-network:

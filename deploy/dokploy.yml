@@ -1,0 +1,68 @@
+# Dokploy configuration for Reppo Guardian
+
+# Service configuration
+service:
+  name: reppo-guardian
+  description: "Discord Anti-Scam Bot with AI-powered scam detection"
+
+# Docker configuration
+docker:
+  image: reppo/reppo-guardian
+  tag: latest
+  
+# Environment variables (will be configured in Dokploy UI)
+env:
+  - name: DISCORD_BOT_TOKEN
+    description: "Discord bot token"
+    required: true
+    secret: true
+    
+  - name: SHADOW_COPY_CHANNEL_ID
+    description: "Channel ID for shadow copies (optional, can be configured per-guild)"
+    required: false
+    
+  - name: OPENROUTER_API_KEY
+    description: "OpenRouter API key for LLM access"
+    required: true
+    secret: true
+    
+  - name: SETTINGS_ENCRYPTION_KEY
+    description: "32-byte base64 encryption key for settings"
+    required: true
+    secret: true
+    
+  - name: DATASET_PATH
+    description: "Path to dataset directory"
+    default: "/app/dataset"
+    
+  - name: OPENROUTER_BASE_URL
+    description: "OpenRouter base URL"
+    default: "https://openrouter.ai/api/v1"
+
+# Volume mounts for data persistence
+volumes:
+  - name: data
+    path: /app/data
+    description: "Database storage directory"
+    
+  - name: dataset
+    path: /app/dataset
+    description: "Dataset storage directory"
+
+# Health check configuration
+healthcheck:
+  path: /health
+  port: 8080
+  interval: 30
+  timeout: 10
+  retries: 3
+
+# Resource limits
+resources:
+  memory: 512m
+  cpu: 0.5
+
+# Network configuration
+ports:
+  - containerPort: 8080
+    protocol: TCP

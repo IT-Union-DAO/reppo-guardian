@@ -3,7 +3,7 @@
 ## Overview
 
 This guide covers deployment of the Discord Anti-Scam Bot using Docker and CI/CD pipeline based on tg-admin bot
-patterns.
+patterns. The deployment supports both traditional Docker Compose and modern Dokploy deployment.
 
 ## Prerequisites
 
@@ -80,9 +80,9 @@ export OPENROUTER_API_KEY=your_api_key
 The GitHub Actions workflow automatically:
 
 1. Builds the application
-2. Creates Docker image
+2. Creates Docker image with version tags
 3. Pushes to Docker registry
-4. Deploys to production server
+4. Deploys to production server or Dokploy
 
 ### Manual Deployment
 
@@ -94,9 +94,30 @@ docker build -t reppo-guardian:latest .
 docker run -d \
   --env-file .env \
   -v $(pwd)/dataset:/app/dataset \
+  -v $(pwd)/data:/app/data \
   --name reppo-guardian \
   reppo-guardian:latest
 ```
+
+## Dokploy Deployment
+
+### Prerequisites
+
+1. Dokploy server setup
+2. Docker registry access
+3. Environment variables configured in Dokploy
+
+### Deployment Steps
+
+1. Configure environment variables in Dokploy UI
+2. Deploy using the provided Dokploy configuration (`deploy/dokploy.yml`)
+3. Dokploy will automatically pull the latest Docker image and start the service
+
+### Volume Management
+
+Dokploy automatically manages volume mounting for:
+- SQLite database persistence (`/app/data`)
+- Dataset storage (`/app/dataset`)
 
 ## Configuration
 
@@ -130,7 +151,7 @@ logging:
 
 ### Logs
 
-- Application logs: `docker-compose logs`
+- Application logs: `docker-compose logs` or Dokploy log viewer
 - Dataset logs: `dataset/logs-YYYY-MM-DD.jsonl`
 - Error logs: Check container logs for exceptions
 

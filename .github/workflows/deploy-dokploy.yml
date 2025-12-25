@@ -1,0 +1,100 @@
+name: Deploy to Dokploy
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy to'
+        required: true
+        default: 'production'
+        type: choice
+        options:
+        - production
+        - staging
+      version:
+        description: 'Version to deploy (commit SHA or tag)'
+        required: false
+        default: 'latest'
+
+env:
+  DOCKER_IMAGE_NAME: reppo-guardian
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'production' }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+      
+    - name: Log in to Docker Hub
+      uses: docker/login-action@v3
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+        
+    - name: Determine image tag
+      id: tag
+      run: |
+        if [ "${{ github.event.inputs.version }}" != "latest" ] && [ -n "${{ github.event.inputs.version }}" ]; then
+          echo "IMAGE_TAG=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
+        elif [ "${{ github.ref_type }}" = "tag" ]; then
+          echo "IMAGE_TAG=${{ github.ref_name }}" >> $GITHUB_OUTPUT
+        else
+          echo "IMAGE_TAG=latest" >> $GITHUB_OUTPUT
+        fi
+        
+    - name: Pull and verify Docker image
+      run: |
+        docker pull ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}
+        
+    - name: Deploy to Dokploy via webhook
+      if: ${{ secrets.DOKPLOY_WEBHOOK_URL != '' }}
+      run: |
+        curl -X POST \
+          -H "Content-Type: application/json" \
+          -d '{
+            "serviceName": "${{ env.DOCKER_IMAGE_NAME }}",
+            "image": "${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}",
+            "environment": "${{ github.event.inputs.environment || 'production' }}"
+          }' \
+          ${{ secrets.DOKPLOY_WEBHOOK_URL }}
+          
+    - name: Deploy to Dokploy via SSH (fallback)
+      if: ${{ secrets.DOKPLOY_WEBHOOK_URL == '' && secrets.DOKPLOY_HOST != '' }}
+      uses: appleboy/ssh-action@v1.0.3
+      with:
+        host: ${{ secrets.DOKPLOY_HOST }}
+        username: ${{ secrets.DOKPLOY_USER }}
+        key: ${{ secrets.DOKPLOY_KEY }}
+        script: |
+          echo "Deploying ${{ env.DOCKER_IMAGE_NAME }} with tag ${{ steps.tag.outputs.IMAGE_TAG }}"
+          # Pull the latest image
+          docker pull ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}
+          
+          # Restart the service using docker-compose or dokploy commands
+          # This would depend on your specific Dokploy setup
+          if [ -f "/etc/dokploy/services/${{ env.DOCKER_IMAGE_NAME }}/docker-compose.yml" ]; then
+            cd "/etc/dokploy/services/${{ env.DOCKER_IMAGE_NAME }}"
+            docker-compose pull
+            docker-compose up -d
+          else
+            echo "Service configuration not found. Please configure Dokploy service first."
+            exit 1
+          fi
+          
+    - name: Deploy notification (simulation)
+      if: ${{ secrets.DOKPLOY_WEBHOOK_URL == '' && secrets.DOKPLOY_HOST == '' }}
+      run: |
+        echo "=== Dokploy Deployment Simulation ==="
+        echo "Service: ${{ env.DOCKER_IMAGE_NAME }}"
+        echo "Image: ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}"
+        echo "Environment: ${{ github.event.inputs.environment || 'production' }}"
+        echo "Status: Would deploy to Dokploy if credentials were configured"
+        echo "===================================="

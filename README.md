@@ -373,3 +373,53 @@ Kotlin + Kord + koog + Ktor MUST be used.
 Logs MUST preserve schema exactly.
 
 Shadow Delete is mandatory.
+
+# 15. Deployment
+
+## Prerequisites
+- Docker and Docker Compose
+- Discord bot token
+- OpenRouter API key
+- 32-byte base64-encoded encryption key
+
+## Quick Start
+```bash
+# Copy environment file
+cp .env.example .env
+# Edit .env with your values
+
+# Build and start
+docker-compose up -d
+```
+
+## Deployment Options
+1. **Docker Compose** - Traditional container deployment
+2. **Dokploy** - Modern deployment platform for Docker applications
+3. **Manual** - Direct JAR execution with environment variables
+
+See `DEPLOYMENT.md` and `docs/dokploy-deployment.md` for detailed instructions.
+
+## Environment Variables
+- `DISCORD_BOT_TOKEN` - Discord bot authentication token
+- `OPENROUTER_API_KEY` - OpenRouter API key for LLM access
+- `SETTINGS_ENCRYPTION_KEY` - 32-byte base64 key for settings encryption
+- `SHADOW_COPY_CHANNEL_ID` - Default shadow copy channel (optional)
+- `OPENROUTER_BASE_URL` - OpenRouter API base URL (default: https://openrouter.ai/api/v1)
+- `DATASET_PATH` - Path to dataset storage directory (default: dataset)
+
+## Monitoring and Maintenance
+
+### Health Checks
+- HTTP endpoint: `http://localhost:8080/health`
+- Readiness probe: `http://localhost:8080/ready`
+- Docker health check configured in Dockerfile
+
+### Logs
+- Application logs: `docker-compose logs -f`
+- Dataset logs: `dataset/logs-YYYY-MM-DD.jsonl`
+- Database: SQLite files in `data/` directory
+
+### Updates
+- CI/CD pipeline handles automatic builds and deployments
+- Manual updates: Pull latest code and restart containers
+- Database migrations handled automatically on startup
