@@ -12,7 +12,6 @@ import org.koin.ksp.generated.koinConfiguration
 import org.koin.logger.slf4jLogger
 import org.koin.mp.KoinPlatform.getKoin
 import su.dunkan._database.tables.SettingCodesTable
-import su.dunkan.reppo.config.EnvironmentConfig
 
 @Module
 @ComponentScan("su.dunkan.**")
@@ -32,10 +31,6 @@ suspend fun runApp() {
         fileProperties("/app.properties")
         includes(KoinUserApplication.koinConfiguration())
     }
-
-    // Validate required environment variables
-    val environmentConfig = getKoin().get<EnvironmentConfig>()
-    environmentConfig.validateRequiredVariables()
 
     // Seed default settings
     SettingCodesTable.seedDefaultSettings()

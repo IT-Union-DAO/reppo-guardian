@@ -11,7 +11,7 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import org.koin.core.annotation.Single
 import su.dunkan._database.tables.SettingsTable
-import su.dunkan.reppo.config.EnvironmentConfig
+import su.dunkan.reppo.config.ApplicationConfig.ApplicationProperties
 import su.dunkan.reppo.db.SettingKeys
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
@@ -54,7 +54,7 @@ private val logger = KotlinLogging.logger {}
 @Single
 class SettingsRepository(
     private val database: Database,
-    private val environmentConfig: EnvironmentConfig
+    private val applicationProperties: ApplicationProperties
 ) {
 
     /**
@@ -296,7 +296,7 @@ class SettingsRepository(
      * @throws IllegalStateException if the environment variable is missing or invalid
      */
     private fun loadMasterKey(): SecretKey {
-        val keyBase64 = environmentConfig.settingsEncryptionKey
+        val keyBase64 = applicationProperties.encryptionKey
             ?: throw IllegalStateException(
                 "SETTINGS_ENCRYPTION_KEY environment variable is not set. " +
                         "Generate a key with: openssl rand -base64 32"

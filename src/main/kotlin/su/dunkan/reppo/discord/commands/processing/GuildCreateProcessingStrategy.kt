@@ -15,7 +15,7 @@ private val logger = KotlinLogging.logger { }
  */
 @Single
 class GuildCreateProcessingStrategy(
-    private val discordProperties: ApplicationConfig.DiscordProperties,
+    private val discordProperties: ApplicationConfig.ApplicationProperties,
     private val commandRegistrar: CommandRegistrar
 ) : ProcessingStrategy<GuildCreateEvent> {
 

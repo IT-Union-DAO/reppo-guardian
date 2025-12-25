@@ -45,7 +45,7 @@ private val logger = KotlinLogging.logger { }
  */
 @Single
 class DiscordClient(
-    private val discordProperties: ApplicationConfig.DiscordProperties,
+    private val applicationProperties: ApplicationConfig.ApplicationProperties,
     private val processingStrategies: List<ProcessingStrategy<out Event>>,
     val client: HttpClient
 ) {
@@ -59,13 +59,13 @@ class DiscordClient(
         }
 
     suspend fun initClient() {
-        if (discordProperties?.token.isNullOrBlank()) {
+        if (applicationProperties?.token.isNullOrBlank()) {
             logger.warn { "Discord bot token not configured. Event processor will not initialize." }
             return
         }
         logger.info { "Initializing Discord client..." }
         // Create and initialize the Kord client
-        val kord = Kord(discordProperties.token) {
+        val kord = Kord(applicationProperties.token) {
             httpClient = client
         }
         registerHandlers(kord)
