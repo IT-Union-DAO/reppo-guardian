@@ -38,7 +38,7 @@ class CommandRegistrar {
         registerSettingsCommand(kord, guildId)
         // Register /rlhf-export command
         registerRlhfExportCommand(kord, guildId)
-
+        registerAboutCommand(kord, guildId)
         logger.info { "Successfully registered all commands for guild: $guildId" }
     }
 
@@ -146,6 +146,28 @@ class CommandRegistrar {
         }
 
         logger.info { "Registered /rlhf-export command for guild: $guildId" }
+    }
+
+    /**
+     * Registers the /about command for a guild.
+     *
+     * Command: /about
+     * Description: Information about the developer
+     * Parameters: None
+     *
+     * @param kord The Kord Discord client
+     * @param guildId The target guild ID
+     */
+    private suspend fun registerAboutCommand(kord: Kord, guildId: Snowflake) {
+        logger.debug { "Registering /about command for guild: $guildId" }
+
+        kord.createGuildChatInputCommand(
+            guildId = guildId,
+            name = "about-dev",
+            description = "Information about the developer"
+        )
+
+        logger.info { "Registered /about command for guild: $guildId" }
     }
 
 }
