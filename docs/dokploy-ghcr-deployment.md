@@ -4,6 +4,8 @@
 
 This guide provides comprehensive instructions for deploying Reppo Guardian using Dokploy with GitHub Container Registry (GHCR) as the container registry. This approach offers seamless integration with GitHub workflows and secure image storage.
 
+For local testing of these workflows before deploying, see [Local Testing with Act](local-testing-with-act.md).
+
 ## Prerequisites
 
 1. **Dokploy Instance**: Already installed and running with at least one remote server configured
@@ -309,22 +311,30 @@ Once configured, any push to the `main` branch will:
 - Check that secret names match exactly what the workflow expects (case-sensitive)
 - If using GHCR, ensure the token has the `write:packages` scope
 
-#### 2. "Unauthorized" or "403 Forbidden" when pushing to GHCR
+#### 2. Invalid workflow file errors
+- The workflows now use a "determine deployment method" approach to avoid using secrets directly in `if` conditions
+- This prevents syntax errors related to the `secrets` context in GitHub Actions expressions
+- Deployment method is determined based on which secrets are available:
+  - Webhook deployment if `DOKPLOY_WEBHOOK_URL` is set
+  - SSH deployment if `DOKPLOY_HOST`, `DOKPLOY_USER`, and `DOKPLOY_KEY` are set
+  - Simulation mode if none of the above are set
+
+#### 3. "Unauthorized" or "403 Forbidden" when pushing to GHCR
 - Verify GHCR token has `write:packages` scope
 - Ensure token hasn't expired
 - Check that GHCR_USERNAME matches the repository owner
 
-#### 3. "Image not found" in Dokploy
+#### 4. "Image not found" in Dokploy
 - Verify image name format: `ghcr.io/username/repo:tag`
 - Check that the image exists in GHCR
 - Ensure Dokploy has proper registry credentials
 
-#### 4. Environment Variables Not Loading
+#### 5. Environment Variables Not Loading
 - Mark sensitive variables as "Secret" in Dokploy
 - Verify variable names match those expected by the application
 - Check for typographical errors
 
-#### 5. Volume Permission Issues
+#### 6. Volume Permission Issues
 - Ensure Docker user in container has write permissions
 - Check volume mount paths are correct
 - Verify host directory permissions

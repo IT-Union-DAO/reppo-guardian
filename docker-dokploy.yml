@@ -1,0 +1,18 @@
+services:
+  discord-bot:
+    image: ghcr.io/it-union-dao/reppo-guardian:latest
+    container_name: reppo-guardian-bot
+    restart: unless-stopped
+    environment:
+      - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN}
+      - OPENROUTER_BASE_URL=${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      - SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY}
+    volumes:
+      - /app/dataset:/app/dataset:rw
+      - /app/data:/app/data:rw
+    networks:
+      - bot-network
+
+networks:
+  bot-network:
+    driver: bridge

@@ -5,22 +5,13 @@ services:
     restart: unless-stopped
     environment:
       - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN}
-      - SHADOW_COPY_CHANNEL_ID=${SHADOW_COPY_CHANNEL_ID}
-      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
-      - OPENROUTER_BASE_URL=${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
-      - DATASET_PATH=${DATASET_PATH:-/app/dataset}
+      - OPENROUTER_BASE_URL=${OPENROUTER_BASE_URL:https://openrouter.ai/api/v1}
       - SETTINGS_ENCRYPTION_KEY=${SETTINGS_ENCRYPTION_KEY}
     volumes:
       - ./dataset:/app/dataset
       - ./data:/app/data
     networks:
       - bot-network
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
 
 networks:
   bot-network:

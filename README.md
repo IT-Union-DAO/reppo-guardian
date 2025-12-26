@@ -1,4 +1,7 @@
 # Discord Anti-Scam LLM Agent
+
+For local testing of GitHub Actions workflows, see [Local Testing with Act](docs/local-testing-with-act.md).
+
 ## Technical Specification
 ---
 
