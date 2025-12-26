@@ -105,24 +105,56 @@ jobs:
         docker load -i reppo-guardian-docker-image-${{ github.sha }}.tar.gz
         rm reppo-guardian-docker-image-${{ github.sha }}.tar.gz
         
+    - name: Determine registry configuration
+      id: registry-config
+      run: |
+        # Determine registry type and credentials
+        if [ -n "${{ secrets.GHCR_USERNAME }}" ] && [ -n "${{ secrets.GHCR_TOKEN }}" ]; then
+          echo "Using GitHub Container Registry (GHCR)"
+          echo "REGISTRY_USERNAME=${{ secrets.GHCR_USERNAME }}" >> $GITHUB_OUTPUT
+          echo "REGISTRY_PASSWORD=${{ secrets.GHCR_TOKEN }}" >> $GITHUB_OUTPUT
+          echo "REGISTRY_URL=ghcr.io" >> $GITHUB_OUTPUT
+          # Determine repository prefix
+          if [ -n "${{ secrets.GHCR_REPO_PREFIX }}" ]; then
+            echo "REPO_PREFIX=${{ secrets.GHCR_REPO_PREFIX }}" >> $GITHUB_OUTPUT
+          else
+            echo "REPO_PREFIX=ghcr.io/${{ secrets.GHCR_USERNAME }}" >> $GITHUB_OUTPUT
+          fi
+        elif [ -n "${{ secrets.DOCKER_USERNAME }}" ] && [ -n "${{ secrets.DOCKER_PASSWORD }}" ]; then
+          echo "Using Docker Hub"
+          echo "REGISTRY_USERNAME=${{ secrets.DOCKER_USERNAME }}" >> $GITHUB_OUTPUT
+          echo "REGISTRY_PASSWORD=${{ secrets.DOCKER_PASSWORD }}" >> $GITHUB_OUTPUT
+          echo "REGISTRY_URL=docker.io" >> $GITHUB_OUTPUT
+          # Determine repository prefix
+          if [ -n "${{ secrets.DOCKER_REPO }}" ]; then
+            echo "REPO_PREFIX=${{ secrets.DOCKER_REPO }}" >> $GITHUB_OUTPUT
+          else
+            echo "REPO_PREFIX=${{ secrets.DOCKER_USERNAME }}" >> $GITHUB_OUTPUT
+          fi
+        else
+          echo "Error: No container registry credentials found."
+          echo "Please set either GHCR_USERNAME/GHCR_TOKEN or DOCKER_USERNAME/DOCKER_PASSWORD secrets."
+          exit 1
+        fi
+        
     - name: Log in to Container Registry
       uses: docker/login-action@v3
       with:
-        username: ${{ secrets.DOCKER_USERNAME }}
-        password: ${{ secrets.DOCKER_PASSWORD }}
-        # For GHCR: username is GitHub username, password is GitHub Personal Access Token with write:packages scope
-        # For Docker Hub: username is Docker Hub username, password is Docker Hub access token
+        username: ${{ steps.registry-config.outputs.REGISTRY_USERNAME }}
+        password: ${{ steps.registry-config.outputs.REGISTRY_PASSWORD }}
+        registry: ${{ steps.registry-config.outputs.REGISTRY_URL }}
         
     - name: Tag and push Docker image
       run: |
+        REPO_PREFIX="${{ steps.registry-config.outputs.REPO_PREFIX }}"
         # Tag with commit SHA
-        docker tag ${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }} ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }}
-        docker push ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }}
+        docker tag ${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }} $REPO_PREFIX/${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }}
+        docker push $REPO_PREFIX/${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }}
         
         # For main branch, also tag as latest
         if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
-          docker tag ${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }} ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:latest
-          docker push ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:latest
+          docker tag ${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }} $REPO_PREFIX/${{ env.DOCKER_IMAGE_NAME }}:latest
+          docker push $REPO_PREFIX/${{ env.DOCKER_IMAGE_NAME }}:latest
         fi
         
         # For release branches, extract version and tag accordingly
@@ -132,18 +164,18 @@ jobs:
           # Also append build number if available
           if [[ ! -z "${{ github.run_number }}" ]]; then
             VERSION_WITH_BUILD="${VERSION}-${{ github.run_number }}"
-            docker tag ${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }} ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${VERSION_WITH_BUILD}
-            docker push ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${VERSION_WITH_BUILD}
+            docker tag ${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }} $REPO_PREFIX/${{ env.DOCKER_IMAGE_NAME }}:${VERSION_WITH_BUILD}
+            docker push $REPO_PREFIX/${{ env.DOCKER_IMAGE_NAME }}:${VERSION_WITH_BUILD}
           fi
           # Tag with version (without build number)
-          docker tag ${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }} ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${VERSION}
-          docker push ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${VERSION}
+          docker tag ${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }} $REPO_PREFIX/${{ env.DOCKER_IMAGE_NAME }}:${VERSION}
+          docker push $REPO_PREFIX/${{ env.DOCKER_IMAGE_NAME }}:${VERSION}
         fi
         
         # Tag with git tag if this is a tagged release
         if [[ "${{ github.ref_type }}" == "tag" ]]; then
-          docker tag ${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }} ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}
-          docker push ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}
+          docker tag ${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }} $REPO_PREFIX/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}
+          docker push $REPO_PREFIX/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}
         fi
         
   deploy:
@@ -155,20 +187,45 @@ jobs:
     - name: Checkout code for deployment scripts
       uses: actions/checkout@v4
       
+    - name: Determine registry configuration
+      id: registry-config-deploy
+      run: |
+        # Determine registry type and credentials
+        if [ -n "${{ secrets.GHCR_USERNAME }}" ] && [ -n "${{ secrets.GHCR_TOKEN }}" ]; then
+          echo "Using GitHub Container Registry (GHCR)"
+          echo "REGISTRY_USERNAME=${{ secrets.GHCR_USERNAME }}" >> $GITHUB_OUTPUT
+          echo "REGISTRY_PASSWORD=${{ secrets.GHCR_TOKEN }}" >> $GITHUB_OUTPUT
+          echo "REGISTRY_URL=ghcr.io" >> $GITHUB_OUTPUT
+        elif [ -n "${{ secrets.DOCKER_USERNAME }}" ] && [ -n "${{ secrets.DOCKER_PASSWORD }}" ]; then
+          echo "Using Docker Hub"
+          echo "REGISTRY_USERNAME=${{ secrets.DOCKER_USERNAME }}" >> $GITHUB_OUTPUT
+          echo "REGISTRY_PASSWORD=${{ secrets.DOCKER_PASSWORD }}" >> $GITHUB_OUTPUT
+          echo "REGISTRY_URL=docker.io" >> $GITHUB_OUTPUT
+        else
+          echo "No container registry credentials found. Skipping registry login."
+          echo "REGISTRY_USERNAME=" >> $GITHUB_OUTPUT
+          echo "REGISTRY_PASSWORD=" >> $GITHUB_OUTPUT
+          echo "REGISTRY_URL=" >> $GITHUB_OUTPUT
+        fi
+        
     - name: Deploy to Dokploy
       uses: appleboy/ssh-action@v1.0.3
       with:
         host: ${{ secrets.DEPLOY_HOST }}
         username: ${{ secrets.DEPLOY_USER }}
         key: ${{ secrets.DEPLOY_KEY }}
+        env:
+          REGISTRY_USERNAME: ${{ steps.registry-config-deploy.outputs.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ steps.registry-config-deploy.outputs.REGISTRY_PASSWORD }}
+          REGISTRY_URL: ${{ steps.registry-config-deploy.outputs.REGISTRY_URL }}
         script: |
            cd /opt/reppo-guardian
            # Log in to container registry if credentials are provided
-           if [ -n "${{ secrets.DOCKER_USERNAME }}" ] && [ -n "${{ secrets.DOCKER_PASSWORD }}" ]; then
-             if [ -n "${{ secrets.DOCKER_REGISTRY_URL }}" ]; then
-               echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin ${{ secrets.DOCKER_REGISTRY_URL }}
+           if [ -n "$REGISTRY_USERNAME" ] && [ -n "$REGISTRY_PASSWORD" ]; then
+             if [ -n "$REGISTRY_URL" ]; then
+               echo "$REGISTRY_PASSWORD" | docker login -u "$REGISTRY_USERNAME" --password-stdin "$REGISTRY_URL"
              else
-               echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
+               echo "$REGISTRY_PASSWORD" | docker login -u "$REGISTRY_USERNAME" --password-stdin
              fi
            fi
            docker-compose pull

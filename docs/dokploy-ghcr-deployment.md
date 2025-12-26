@@ -46,24 +46,55 @@ GitHub Repository → GitHub Actions → GHCR → Dokploy → Remote Server
 
 Configure the following secrets in your GitHub repository (**Settings → Secrets and variables → Actions**):
 
+### Option 1: GHCR-Specific Secrets (Recommended for new deployments)
+
+The updated workflows support GHCR-specific secrets that automatically configure registry settings:
+
 | Secret Name | Description | Example Value |
 |-------------|-------------|---------------|
 | `GHCR_USERNAME` | GitHub username/organization | `IT-Union-DAO` |
-| `GHCR_TOKEN` | GitHub Personal Access Token | `ghp_...` |
-| `GHCR_REGISTRY` | GHCR registry URL | `ghcr.io` |
-| `IMAGE_NAME` | Container image name | `reppo-guardian` |
-| `DOKPLOY_WEBHOOK_URL` | Dokploy webhook URL (optional) | `https://your-dokploy.com/api/webhook` |
-| `DOKPLOY_HOST` | Dokploy server hostname (optional) | `your-server.com` |
-| `DOKPLOY_USER` | SSH username for Dokploy (optional) | `root` |
-| `DOKPLOY_KEY` | SSH private key for Dokploy (optional) | `-----BEGIN OPENSSH PRIVATE KEY-----...` |
+| `GHCR_TOKEN` | GitHub Personal Access Token with `write:packages` scope | `ghp_...` |
+| `GHCR_REPO_PREFIX` | (Optional) Custom repository prefix | `ghcr.io/IT-Union-DAO` |
 
-## Step 3: Update CI/CD Workflow for GHCR
+### Option 2: Generic Docker Secrets (Backward Compatible)
 
-The existing CI/CD workflow (`ci-cd.yml`) needs to be updated to push to GHCR instead of Docker Hub. Here's the updated configuration:
+You can also use the generic Docker secrets if you prefer to maintain existing configurations:
 
-### 3.1 Update `ci-cd.yml` (or create a separate workflow)
+| Secret Name | Description | Example Value for GHCR |
+|-------------|-------------|------------------------|
+| `DOCKER_USERNAME` | GitHub username/organization | `IT-Union-DAO` |
+| `DOCKER_PASSWORD` | GitHub Personal Access Token with `write:packages` scope | `ghp_...` |
+| `DOCKER_REPO` | Repository prefix | `ghcr.io/IT-Union-DAO` |
+| `DOCKER_REGISTRY_URL` | (Optional) Registry URL for SSH deployments | `ghcr.io` |
 
-Create a new workflow file `.github/workflows/ci-ghcr.yml` with the following content:
+### Optional Dokploy Secrets
+
+| Secret Name | Description | Example Value |
+|-------------|-------------|---------------|
+| `DOKPLOY_WEBHOOK_URL` | Dokploy webhook URL for automated deployments (preferred) | `https://your-dokploy.com/api/webhook` |
+| `DOKPLOY_HOST` | SSH hostname for Dokploy server (fallback) | `your-server.com` |
+| `DOKPLOY_USER` | SSH username for Dokploy server (fallback) | `root` |
+| `DOKPLOY_KEY` | SSH private key for Dokploy server (fallback) | `-----BEGIN OPENSSH PRIVATE KEY-----...` |
+
+**Note**: The workflows automatically detect which set of secrets you've configured and use them accordingly. If both sets are present, GHCR-specific secrets take precedence.
+
+## Step 3: CI/CD Workflow Configuration
+
+The existing CI/CD workflows (`ci-cd.yml` and `deploy-dokploy.yml`) have been updated to support both GitHub Container Registry (GHCR) and Docker Hub. You have two options:
+
+### Option 1: Use Existing Workflows (Recommended)
+
+The existing workflows automatically detect whether you've configured GHCR-specific secrets or generic Docker secrets. No changes to workflow files are needed - simply set the appropriate secrets as described in Step 2.
+
+**How it works:**
+1. The workflow checks for `GHCR_USERNAME` and `GHCR_TOKEN` secrets first
+2. If found, it configures GHCR registry with repository prefix `ghcr.io/<username>`
+3. If not found, it falls back to `DOCKER_USERNAME` and `DOCKER_PASSWORD` for Docker Hub
+4. The appropriate registry authentication and image tagging is automatically handled
+
+### Option 2: Alternative GHCR-Specific Workflow
+
+If you prefer a dedicated GHCR workflow, you can create a new file `.github/workflows/ci-ghcr.yml` with the following content:
 
 ```yaml
 name: CI/CD to GHCR and Dokploy
@@ -191,14 +222,18 @@ jobs:
 
 ### 4.1 Update `deploy/dokploy.yml`
 
-Update the Docker image reference to use GHCR:
+The `deploy/dokploy.yml` file in this repository has already been updated to use GHCR by default:
 
 ```yaml
 # Docker configuration
+# For GitHub Container Registry (GHCR): ghcr.io/IT-Union-DAO/reppo-guardian
+# For Docker Hub: reppo/reppo-guardian
 docker:
   image: ghcr.io/IT-Union-DAO/reppo-guardian
   tag: latest
 ```
+
+If you need to switch back to Docker Hub or use a different registry, simply update the `image` field accordingly.
 
 ### 4.2 Import Configuration to Dokploy
 
@@ -268,22 +303,28 @@ Once configured, any push to the `main` branch will:
 
 ### Common Issues
 
-#### 1. "Unauthorized" or "403 Forbidden" when pushing to GHCR
+#### 1. "Username and password required" error in GitHub Actions
+- Ensure you have set either GHCR-specific secrets (`GHCR_USERNAME` and `GHCR_TOKEN`) or generic Docker secrets (`DOCKER_USERNAME` and `DOCKER_PASSWORD`)
+- Verify secrets are correctly configured in GitHub repository settings (Settings → Secrets and variables → Actions)
+- Check that secret names match exactly what the workflow expects (case-sensitive)
+- If using GHCR, ensure the token has the `write:packages` scope
+
+#### 2. "Unauthorized" or "403 Forbidden" when pushing to GHCR
 - Verify GHCR token has `write:packages` scope
 - Ensure token hasn't expired
 - Check that GHCR_USERNAME matches the repository owner
 
-#### 2. "Image not found" in Dokploy
+#### 3. "Image not found" in Dokploy
 - Verify image name format: `ghcr.io/username/repo:tag`
 - Check that the image exists in GHCR
 - Ensure Dokploy has proper registry credentials
 
-#### 3. Environment Variables Not Loading
+#### 4. Environment Variables Not Loading
 - Mark sensitive variables as "Secret" in Dokploy
 - Verify variable names match those expected by the application
 - Check for typographical errors
 
-#### 4. Volume Permission Issues
+#### 5. Volume Permission Issues
 - Ensure Docker user in container has write permissions
 - Check volume mount paths are correct
 - Verify host directory permissions

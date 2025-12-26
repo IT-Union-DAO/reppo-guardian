@@ -46,13 +46,44 @@ jobs:
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
       
+    - name: Determine registry configuration
+      id: registry-config
+      run: |
+        # Determine registry type and credentials
+        if [ -n "${{ secrets.GHCR_USERNAME }}" ] && [ -n "${{ secrets.GHCR_TOKEN }}" ]; then
+          echo "Using GitHub Container Registry (GHCR)"
+          echo "REGISTRY_USERNAME=${{ secrets.GHCR_USERNAME }}" >> $GITHUB_OUTPUT
+          echo "REGISTRY_PASSWORD=${{ secrets.GHCR_TOKEN }}" >> $GITHUB_OUTPUT
+          echo "REGISTRY_URL=ghcr.io" >> $GITHUB_OUTPUT
+          # Determine repository prefix
+          if [ -n "${{ secrets.GHCR_REPO_PREFIX }}" ]; then
+            echo "REPO_PREFIX=${{ secrets.GHCR_REPO_PREFIX }}" >> $GITHUB_OUTPUT
+          else
+            echo "REPO_PREFIX=ghcr.io/${{ secrets.GHCR_USERNAME }}" >> $GITHUB_OUTPUT
+          fi
+        elif [ -n "${{ secrets.DOCKER_USERNAME }}" ] && [ -n "${{ secrets.DOCKER_PASSWORD }}" ]; then
+          echo "Using Docker Hub"
+          echo "REGISTRY_USERNAME=${{ secrets.DOCKER_USERNAME }}" >> $GITHUB_OUTPUT
+          echo "REGISTRY_PASSWORD=${{ secrets.DOCKER_PASSWORD }}" >> $GITHUB_OUTPUT
+          echo "REGISTRY_URL=docker.io" >> $GITHUB_OUTPUT
+          # Determine repository prefix
+          if [ -n "${{ secrets.DOCKER_REPO }}" ]; then
+            echo "REPO_PREFIX=${{ secrets.DOCKER_REPO }}" >> $GITHUB_OUTPUT
+          else
+            echo "REPO_PREFIX=${{ secrets.DOCKER_USERNAME }}" >> $GITHUB_OUTPUT
+          fi
+        else
+          echo "Error: No container registry credentials found."
+          echo "Please set either GHCR_USERNAME/GHCR_TOKEN or DOCKER_USERNAME/DOCKER_PASSWORD secrets."
+          exit 1
+        fi
+        
     - name: Log in to Container Registry
       uses: docker/login-action@v3
       with:
-        username: ${{ secrets.DOCKER_USERNAME }}
-        password: ${{ secrets.DOCKER_PASSWORD }}
-        # For GHCR: username is GitHub username, password is GitHub Personal Access Token with write:packages scope
-        # For Docker Hub: username is Docker Hub username, password is Docker Hub access token
+        username: ${{ steps.registry-config.outputs.REGISTRY_USERNAME }}
+        password: ${{ steps.registry-config.outputs.REGISTRY_PASSWORD }}
+        registry: ${{ steps.registry-config.outputs.REGISTRY_URL }}
         
     - name: Determine image tag
       id: tag
@@ -67,7 +98,7 @@ jobs:
         
     - name: Pull and verify Docker image
       run: |
-        docker pull ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}
+        docker pull ${{ steps.registry-config.outputs.REPO_PREFIX }}/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}
         
     - name: Deploy to Dokploy via webhook
       if: ${{ secrets.DOKPLOY_WEBHOOK_URL != '' }}
@@ -76,7 +107,7 @@ jobs:
           -H "Content-Type: application/json" \
           -d '{
             "serviceName": "${{ env.DOCKER_IMAGE_NAME }}",
-            "image": "${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}",
+            "image": "${{ steps.registry-config.outputs.REPO_PREFIX }}/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}",
             "environment": "${{ github.event.inputs.environment || 'production' }}"
           }' \
           ${{ secrets.DOKPLOY_WEBHOOK_URL }}
@@ -88,17 +119,29 @@ jobs:
         host: ${{ secrets.DOKPLOY_HOST }}
         username: ${{ secrets.DOKPLOY_USER }}
         key: ${{ secrets.DOKPLOY_KEY }}
+        env:
+          REPO_PREFIX: ${{ steps.registry-config.outputs.REPO_PREFIX }}
+          REGISTRY_USERNAME: ${{ steps.registry-config.outputs.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ steps.registry-config.outputs.REGISTRY_PASSWORD }}
+          REGISTRY_URL: ${{ steps.registry-config.outputs.REGISTRY_URL }}
         script: |
           echo "Deploying ${{ env.DOCKER_IMAGE_NAME }} with tag ${{ steps.tag.outputs.IMAGE_TAG }}"
            # Log in to container registry (required for private GHCR images)
-           if [ -n "${{ secrets.DOCKER_REGISTRY_URL }}" ]; then
+           # Use environment variables if available, otherwise fall back to secrets
+           if [ -n "$REGISTRY_USERNAME" ] && [ -n "$REGISTRY_PASSWORD" ]; then
+             if [ -n "$REGISTRY_URL" ]; then
+               echo "$REGISTRY_PASSWORD" | docker login -u "$REGISTRY_USERNAME" --password-stdin "$REGISTRY_URL"
+             else
+               echo "$REGISTRY_PASSWORD" | docker login -u "$REGISTRY_USERNAME" --password-stdin
+             fi
+           elif [ -n "${{ secrets.DOCKER_REGISTRY_URL }}" ]; then
              echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin ${{ secrets.DOCKER_REGISTRY_URL }}
            else
              echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
            fi
            
            # Pull the latest image
-           docker pull ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}
+           docker pull $REPO_PREFIX/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}
            
            # Restart the service using docker-compose or dokploy commands
            # This would depend on your specific Dokploy setup
@@ -116,7 +159,7 @@ jobs:
       run: |
         echo "=== Dokploy Deployment Simulation ==="
         echo "Service: ${{ env.DOCKER_IMAGE_NAME }}"
-        echo "Image: ${{ secrets.DOCKER_REPO }}/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}"
+        echo "Image: ${{ steps.registry-config.outputs.REPO_PREFIX }}/${{ env.DOCKER_IMAGE_NAME }}:${{ steps.tag.outputs.IMAGE_TAG }}"
         echo "Environment: ${{ github.event.inputs.environment || 'production' }}"
         echo "Status: Would deploy to Dokploy if credentials were configured"
         echo "===================================="
