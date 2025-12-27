@@ -1,0 +1,97 @@
+= ReppoGuardian
+:toc:
+
+image::docs/reppoGuardian.png[ReppoGuardian avatar,width = 360,align = center]
+
+*Human-verified Discord moderation for AI training data*
+
+ReppoGuardian is an https://discord.com/oauth2/authorize?client_id=1444280847816589352[open-source Discord bot] built as a Reppo pod.
+It removes scam messages from public channels while preserving them for human moderator review, producing structured datasets suitable for AI training and evaluation.
+
+== Demo
+
+* Add bot to your https://discord.com/oauth2/authorize?client_id=1444280847816589352[Discord server] OR
+* Watch https://youtu.be/BHZF4xTZybM?si=yS9lCYFbjW_z-AMx[Youtube] Demo
+
+== Why this exists
+
+Modern AI systems depend on high-quality human feedback.
+ReppoGuardian is designed to collect such feedback in real-world environments, turning routine moderation into reusable, auditable data.
+
+This project focuses on data quality, transparency, and pragmatic system design rather than feature complexity.
+
+== What it does
+
+* Detects scam and spam messages using LLMs
+* Removes them from public Discord channels
+* Preserves removed content in a private shadow channel
+* Enables human moderators to validate model decisions
+* Logs verified outcomes in a dataset-ready format
+
+No silent automation.
+All decisions are reviewable.
+
+== Data value
+
+The generated logs:
+
+* are based on real user interactions.
+* include human-verified labels.
+* can be used for RLHF / DPO pipelines.
+* are suitable for downstream AI evaluation.
+
+Moderation is treated as a data-producing process, not a side effect.
+
+== Technical overview
+
+* Language: Kotlin
+* Discord integration: Kord
+* LLM inference: OpenRouter
+* Persistence: SQLite
+* Configuration: per-guild, restart-safe
+* Design approach: OpenSpec-driven
+
+Infrastructure choices favor simplicity and clarity over premature complexity.
+
+== OpenSpec
+
+Core behaviors and constraints are described using OpenSpec.
+This improves system reasoning, collaboration, and long-term maintainability.
+
+== Audience
+
+This project may be useful for:
+
+* AI and ML engineers working with human feedback
+* Backend and platform engineers Reppo ecosystem contributors
+* Developers interested in production-grade Discord bots
+
+== Open source
+
+ReppoGuardian is fully open source.
+Contributions and experimentation are welcome.
+
+Protect your Discord community.
+Publish human-verified data.
+Earn on Reppo.
+
+== Support the project
+
+If you believe in the importance of developing open institutions where labor and value are not expropriated by corporations — support this pod with your vote.
+This is a small but real step toward a future where technology serves people rather than the other way around.
+
+== Donate:
+
+=== ETH\BASE\IP
+
+[source,plaintext]
+----
+0xbcaf8717cf51e25fdb95aa150ceaea8a962afe73
+----
+
+=== TON
+
+[source,plaintext]
+----
+UQAOf1ng0ozz0u5jHRNHGZz_H8pqpxis-w9vge9TaLNYaVEx
+----
