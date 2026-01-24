@@ -1,0 +1,32 @@
+# Agent OS Standards Index
+
+database:
+  exposed-tables:
+    description: Exposed table definitions as objects with val columns, instantMillis() for timestamps, and indexes in init
+  repository-pattern:
+    description: Repository pattern wrapping Exposed DSL with transaction blocks and fromRow() mapping
+discord:
+  async-handlers:
+    description: Suspend functions and deferEphemeralResponse() for Discord 3-second timeout requirement
+  handler-chain:
+    description: Chain of Responsibility for slash commands with SlashCommandHandler interface
+  handler-permissions:
+    description: hasPermission() check before handle() with MemberPermissionContext
+  strategy-pattern:
+    description: ProcessingStrategy interface for handling Discord events with canHandle() and suspend process()
+koin:
+  configuration-properties:
+    description: Configuration properties as nested @Single classes extending KoinComponent
+  constructor-injection:
+    description: Constructor injection pattern using @Single for stateless services with auto-collection of handlers as List<T>
+  module-initialization:
+    description: Eager initialization with createdAtStart for startup dependencies like database
+  module-organization:
+    description: Module organization with @Module, @Configuration, and @ComponentScan annotations
+permissions:
+  evaluation-chain:
+    description: Chain of PermissionEvaluationHandler for incremental permission evaluation
+  immutable-context:
+    description: Immutable data class MemberPermissionContext with copy() and convenience methods
+  permission-enum:
+    description: UserPermission enum class for type-safe permission definitions
